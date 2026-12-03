@@ -19,6 +19,7 @@ import '../installments/installments_data.dart';
 import '../inventory/tracking_data.dart';
 import 'invoice_doc.dart';
 import 'sales_data.dart';
+import '../approvals/approval_helper.dart';
 
 class SaleReturnPage extends ConsumerWidget {
   const SaleReturnPage({super.key, required this.saleId});
@@ -104,8 +105,20 @@ class _ReturnFormState extends ConsumerState<_ReturnForm> {
       _error = null;
       _saving = true;
     });
-    try {
-      final res = await ref.read(salesRepoProvider).createReturn({
+    Map<String, dynamic>? res;
+    final done = await ApprovalHelper.guard(
+      context,
+      ref,
+      type: 'sales_return',
+      summary: 'Return on sale ${d.row.invoiceNo}',
+      entityType: 'sale',
+      entityId: d.row.id,
+      amount: Cents.toDouble(totalC),
+      reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
+      onError: (e) => setState(() => _error = friendlyError(e)),
+      action: (approvalId) async {
+        res = await ref.read(salesRepoProvider).createReturn({
+        'approval_id': approvalId,
         'sale_id': d.row.id,
         'reason': _reason.text.trim().isEmpty ? null : _reason.text.trim(),
         'refund_mode': mode,
@@ -120,18 +133,16 @@ class _ReturnFormState extends ConsumerState<_ReturnForm> {
                 if ((sold[i.id] ?? const []).isNotEmpty) 'serials': (_serials[i.id] ?? <String>{}).toList(),
               }
         ],
-      });
-      refreshAfterTransaction(ref);
-      if (!mounted) return;
-      await _afterReturn(res);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = friendlyError(e);
         });
-      }
+      },
+    );
+    if (!mounted) return;
+    if (!done || res == null) {
+      setState(() => _saving = false);
+      return;
     }
+    refreshAfterTransaction(ref);
+    await _afterReturn(res!);
   }
 
   /// Offers the receipt right after the return is saved, then closes the page.

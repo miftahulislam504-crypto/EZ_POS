@@ -17,10 +17,13 @@ import '../../core/widgets/surfaces.dart';
 import '../inventory/serial_widgets.dart';
 import '../products/products_data.dart';
 import '../products/products_tab.dart';
+import 'bundle_picker.dart';
 import 'cart_panel.dart';
 import 'checkout_sheet.dart';
 import 'customer_picker.dart';
 import 'pos_controller.dart';
+import 'program_preview.dart';
+import '../pricing/pricing_data.dart';
 
 class PosPage extends ConsumerStatefulWidget {
   const PosPage({super.key});
@@ -52,7 +55,33 @@ class _PosPageState extends ConsumerState<PosPage> {
     super.dispose();
   }
 
+  /// A bundle takes its items out of stock. Check that enough bundles can be made, and choose the serial or IMEI numbers
+  /// of any tracked item inside it.
+  Future<void> _addBundle(Product p) async {
+    final allowNegative = ref.read(appUserProvider).valueOrNull?.business.allowNegativeStock ?? false;
+    final line = ref.read(cartProvider).lines.where((l) => l.product.id == p.id).firstOrNull;
+    final next = (line?.qty ?? 0) + 1;
+    final avail = await bundleAvailable(ref, p);
+    if (!mounted) return;
+    if (!allowNegative && avail != null && next > avail + 0.0001) {
+      showToast(context, avail <= 0 ? '\"${p.name}\" cannot be made from the stock here.' : 'Only ${Fmt.qty(avail)} of \"${p.name}\" can be made from the stock here.', error: true);
+      return;
+    }
+    Map<String, List<String>>? serials;
+    if (await bundleNeedsSerials(ref, p)) {
+      if (!mounted) return;
+      serials = await pickBundleSerials(context, ref, p, next, existing: line?.componentSerials ?? const {});
+      if (serials == null) return;
+    }
+    ref.read(cartProvider.notifier).addBundle(p, componentSerials: serials);
+    HapticFeedback.selectionClick();
+  }
+
   Future<void> _add(Product p) async {
+    if (p.isBundle) {
+      await _addBundle(p);
+      return;
+    }
     if (p.usesSerials) {
       final line = ref.read(cartProvider).lines.where((l) => l.product.id == p.id).firstOrNull;
       final picked = await showSerialPicker(
@@ -189,6 +218,7 @@ class _PosPageState extends ConsumerState<PosPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(effectivePricesProvider); // keep branch and promotion prices loaded for the cart
     final c = context.colors;
     final wide = Breakpoints.isWide(context);
     final cart = ref.watch(cartProvider);
@@ -346,7 +376,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                         const SizedBox(width: 12),
                         const Text('View cart', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
                         const Spacer(),
-                        Text(Fmt.money(cart.totals.total), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                        Text(Fmt.money(ref.watch(cartPricingProvider).total), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
                         const SizedBox(width: 6),
                         const Icon(Icons.keyboard_arrow_up_rounded, color: Colors.white),
                       ],
@@ -394,6 +424,7 @@ class _ProductCard extends ConsumerWidget {
       return 0.0;
     }));
     final unavailable = product.outOfStock;
+    final special = ref.watch(effectivePricesProvider.select((m) => m.valueOrNull?[product.id]));
     return Opacity(
       opacity: unavailable ? 0.55 : 1,
       child: AppCard(
@@ -434,7 +465,15 @@ class _ProductCard extends ConsumerWidget {
                 children: [
                   Text(product.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 2),
-                  MoneyText(product.sellingPrice, style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: c.primary)),
+                  Row(
+                    children: [
+                      MoneyText(special?.sellingPrice ?? product.sellingPrice, style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: c.primary)),
+                      if (special != null) ...[
+                        const SizedBox(width: 6),
+                        StatusPill(special.isPromo ? 'Offer' : 'Branch', tone: special.isPromo ? Tone.warning : Tone.info, dense: true),
+                      ],
+                    ],
+                  ),
                 ],
               ),
             ),

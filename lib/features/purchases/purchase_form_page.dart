@@ -19,6 +19,7 @@ import '../inventory/serial_widgets.dart';
 import '../products/products_data.dart';
 import '../products/products_tab.dart';
 import 'purchases_data.dart';
+import '../../core/data/providers.dart';
 
 class _Line {
   _Line(this.product, {double qty = 1, double? cost})
@@ -198,6 +199,7 @@ class _PurchaseFormPageState extends ConsumerState<PurchaseFormPage> {
         'other_charges': Fmt.parse(_other.text),
         'note': _note.text.trim().isEmpty ? null : _note.text.trim(),
         'client_ref': _clientRef,
+        'branch_id': ref.read(currentUserProvider).branchId,
         'items': [
           for (final l in _lines)
             {

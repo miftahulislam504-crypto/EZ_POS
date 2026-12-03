@@ -21,6 +21,7 @@ import '../pos/pos_controller.dart';
 import '../products/product_picker.dart';
 import '../products/products_data.dart';
 import 'sales_data.dart';
+import '../approvals/approval_helper.dart';
 
 /// Exchange: the customer brings items back and takes other items. The value of what comes back is used as credit on
 /// the new invoice, so only the difference is paid or refunded.
@@ -150,8 +151,20 @@ class _ExchangeFormState extends ConsumerState<_ExchangeForm> {
       _saving = true;
       _error = null;
     });
-    try {
-      final res = await ref.read(salesRepoProvider).createExchange({
+    Map<String, dynamic>? res;
+    final done = await ApprovalHelper.guard(
+      context,
+      ref,
+      type: 'sales_return',
+      summary: 'Exchange on sale ${d.row.invoiceNo}',
+      entityType: 'sale',
+      entityId: d.row.id,
+      amount: Cents.toDouble(_returnC),
+      reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
+      onError: (e) => setState(() => _error = friendlyError(e)),
+      action: (approvalId) async {
+        res = await ref.read(salesRepoProvider).createExchange({
+        'approval_id': approvalId,
         'sale_id': d.row.id,
         'reason': _reason.text.trim().isEmpty ? null : _reason.text.trim(),
         'refund_mode': _hasCustomer ? _mode : 'cash',
@@ -181,20 +194,17 @@ class _ExchangeFormState extends ConsumerState<_ExchangeForm> {
           ],
         },
         'payments': payC > 0 ? [{'account_id': _accountId, 'amount': Cents.toDouble(payC)}] : [],
-      });
-      refreshAfterTransaction(ref);
-      if (mounted) {
-        context.pop();
-        showToast(context, 'Exchange done. New invoice ${res['invoice_no']}');
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = friendlyError(e);
         });
-      }
+      },
+    );
+    if (!mounted) return;
+    if (!done || res == null) {
+      setState(() => _saving = false);
+      return;
     }
+    refreshAfterTransaction(ref);
+    context.pop();
+    showToast(context, 'Exchange done. New invoice ${res!['invoice_no']}');
   }
 
   @override

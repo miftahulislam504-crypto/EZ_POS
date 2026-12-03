@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/data/providers.dart';
 import '../../core/models/app_user.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/branch_switcher.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 
@@ -21,8 +22,18 @@ class MorePage extends ConsumerWidget {
       (Icons.swap_horiz_rounded, 'Stock transfers', 'Move stock between locations', '/inventory/transfers', user.can(Perm.transfersView), Tone.info),
       (Icons.people_alt_outlined, 'Customers', 'Profiles, dues and payments', '/customers', user.can(Perm.customersView), Tone.brand),
       (Icons.local_shipping_outlined, 'Suppliers', 'Payables and purchases', '/suppliers', user.can(Perm.suppliersView), Tone.info),
+      (Icons.insights_outlined, 'Customer insight', 'Segments, follow-ups, birthdays and campaigns', '/crm', user.can(Perm.crmView), Tone.brand),
+      (Icons.card_giftcard_rounded, 'Offers and loyalty', 'Promotions, points, membership, gift cards, price lists', '/programs', user.canAny([Perm.promotionsManage, Perm.loyaltyView, Perm.loyaltyManage, Perm.membershipManage, Perm.giftcardsView, Perm.giftcardsSell, Perm.pricelistsManage]), Tone.brand),
+      (Icons.receipt_long_outlined, 'Purchase orders', 'Order from suppliers and receive goods', '/purchase-orders', user.can(Perm.purchasesView), Tone.info),
+      (Icons.build_circle_outlined, 'Service and warranty', 'Repairs, warranty claims and look-up', '/service', user.can(Perm.serviceView), Tone.warning),
+      (Icons.swap_horiz_rounded, 'Exchange requests', 'Approve, receive, inspect and complete exchanges', '/exchanges', user.canAny([Perm.exchangesRequest, Perm.exchangesDecide]), Tone.warning),
       (Icons.receipt_long_outlined, 'Expenses', 'Rent, bills, salaries', '/expenses', user.can(Perm.expensesView), Tone.warning),
-      (Icons.bar_chart_rounded, 'Reports', 'Sales, profit and stock', '/reports', user.can(Perm.reportsView), Tone.success),
+      (Icons.bar_chart_rounded, 'Reports', 'Sales, profit, aging and analytics', '/reports/all', user.can(Perm.reportsView), Tone.success),
+      (Icons.verified_outlined, 'Approvals', 'Requests that need a manager', '/approvals', true, Tone.warning),
+      (Icons.import_export_rounded, 'Import and export', 'Bring in products and customers, export your data', '/data', user.canAny([Perm.bulkImport, Perm.dataExport]), Tone.info),
+      (Icons.history_rounded, 'Activity log', 'Who did what and when', '/activity', user.canAny([Perm.activityView, Perm.usersManage]), Tone.neutral),
+      (Icons.notifications_none_rounded, 'Notifications', 'Alerts about stock, dues and approvals', '/notifications', true, Tone.info),
+      (Icons.mark_email_read_outlined, 'Message log', 'Reminders and receipts sent to customers', '/messages', user.can(Perm.customersView), Tone.brand),
       (Icons.settings_outlined, 'Settings', 'Business, team and printing', '/settings', true, Tone.neutral),
     ].where((i) => i.$5).toList();
 
@@ -49,6 +60,8 @@ class MorePage extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          const BranchSwitcher(expand: true),
           const SizedBox(height: 16),
           for (final i in items)
             Padding(

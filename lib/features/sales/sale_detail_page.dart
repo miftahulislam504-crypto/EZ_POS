@@ -19,6 +19,7 @@ import '../customers/party_widgets.dart';
 import 'invoice_doc.dart';
 import '../installments/installments_data.dart';
 import 'sales_data.dart';
+import '../approvals/approval_helper.dart';
 
 class SaleDetailPage extends ConsumerWidget {
   const SaleDetailPage({super.key, required this.saleId});
@@ -105,6 +106,11 @@ class SaleDetailPage extends ConsumerWidget {
                                     '${d.items[i].discount > 0 ? '  (- ${Fmt.money(d.items[i].discount)})' : ''}',
                                     style: context.text.bodySmall?.copyWith(color: c.textMuted),
                                   ),
+                                  if (d.items[i].bundleName != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: StatusPill('Bundle: ${d.items[i].bundleName}', tone: Tone.brand, dense: true),
+                                    ),
                                   if (d.items[i].returnedQty > 0)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 4),
@@ -126,8 +132,12 @@ class SaleDetailPage extends ConsumerWidget {
                 child: Column(
                   children: [
                     InfoRow('Items total', Fmt.money(d.subtotal)),
-                    if (d.itemDiscount > 0) InfoRow('Item discount', '- ${Fmt.money(d.itemDiscount)}', valueColor: c.success),
-                    if (d.invoiceDiscount > 0) InfoRow('Invoice discount', '- ${Fmt.money(d.invoiceDiscount)}', valueColor: c.success),
+                    if (d.itemDiscount - d.programDiscount > 0.004) InfoRow('Item discount', '- ${Fmt.money(d.itemDiscount - d.programDiscount)}', valueColor: c.success),
+                    if (d.programDiscount > 0.004) InfoRow('Offers and savings', '- ${Fmt.money(d.programDiscount)}', valueColor: c.success),
+                    if (d.invoiceDiscount - d.loyaltyDiscount > 0.004) InfoRow('Invoice discount', '- ${Fmt.money(d.invoiceDiscount - d.loyaltyDiscount)}', valueColor: c.success),
+                    if (d.loyaltyDiscount > 0.004) InfoRow('Points used (${d.pointsRedeemed})', '- ${Fmt.money(d.loyaltyDiscount)}', valueColor: c.success),
+                    if (d.pointsEarned > 0) InfoRow('Points earned', '${d.pointsEarned}'),
+                    for (final o in d.offers) InfoRow('Offer', o),
                     if (d.tax > 0) InfoRow('VAT / tax', Fmt.money(d.tax)),
                     const Divider(),
                     InfoRow('Total', Fmt.money(r.total), bold: true),
@@ -231,18 +241,28 @@ class SaleDetailPage extends ConsumerWidget {
                   if (onInstallment && user.can(Perm.installmentsView))
                     AppButton('Installment plan', icon: Icons.event_repeat_rounded, onPressed: () => context.push('/installments/$planId')),
                   if (canExchange) AppButton('Exchange', icon: Icons.swap_horiz_rounded, kind: ButtonKind.secondary, onPressed: () => context.push('/sales/${r.id}/exchange')),
+                  if (!r.isVoid && user.can(Perm.exchangesRequest))
+                    AppButton('Request exchange', icon: Icons.published_with_changes_rounded, kind: ButtonKind.secondary, onPressed: () => context.push('/exchanges/new?sale=${r.id}')),
                   if (canReturn) AppButton('Return items', icon: Icons.assignment_return_outlined, kind: ButtonKind.secondary, onPressed: () => context.push('/sales/${r.id}/return')),
                   if (canVoid)
                     AppButton('Void sale', icon: Icons.block_rounded, kind: ButtonKind.danger, onPressed: () async {
                       final reason = await reasonDialog(context, title: 'Void ${r.invoiceNo}?', message: 'Stock will be restored and payments reversed. This cannot be undone.', confirmLabel: 'Void sale');
                       if (reason == null || !context.mounted) return;
                       if (!await confirmSensitive(context, ref)) return;
-                      try {
-                        await ref.read(salesRepoProvider).voidSale(r.id, reason);
+                      final done = await ApprovalHelper.guard(
+                        context,
+                        ref,
+                        type: 'sale_void',
+                        summary: 'Void sale ${r.invoiceNo}',
+                        entityType: 'sale',
+                        entityId: r.id,
+                        amount: r.total,
+                        reason: reason,
+                        action: (approvalId) => ref.read(salesRepoProvider).voidSale(r.id, reason, approvalId: approvalId),
+                      );
+                      if (done) {
                         refreshAfterTransaction(ref);
                         if (context.mounted) showToast(context, 'Sale voided');
-                      } catch (e) {
-                        if (context.mounted) showToast(context, friendlyError(e), error: true);
                       }
                     }),
                 ],

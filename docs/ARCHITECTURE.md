@@ -26,6 +26,16 @@ The app cannot write to financial tables directly (no insert/update/delete polic
 4. writes an audit entry,
 5. is idempotent when a `client_ref` is supplied, so a retry after a network failure cannot double-post.
 
+## Phase 4 layering
+- A sale goes through three functions with the name `create_sale`: the Phase 4 one (programs), then `app.create_sale_gate`
+  (approvals, Phase 3), then `app.create_sale_raw` (the sale itself). `void_sale`, `create_sales_return` and `create_exchange`
+  follow the same pattern. The programs layer expands bundles, applies price list prices, works out promotions, coupons,
+  the membership discount and loyalty points with `app.program_pricing`, then records offers, points, gift card use and
+  warranties after the sale (`app.sale_commit`). The POS preview `evaluate_program` runs the same code and returns the total.
+- Switches that older code reads, set only for one transaction by a trusted function: `app.authorized_prices`,
+  `app.authorized_discounts`, `app.skip_min_price`, `app.no_programs`, `app.allow_system_account`.
+- Service billing and membership fees are real sales, so invoice, stock, cost and reports need no special case.
+
 ## Security model
 
 - Every table has `business_id` and row level security scoped to the signed-in member's business.

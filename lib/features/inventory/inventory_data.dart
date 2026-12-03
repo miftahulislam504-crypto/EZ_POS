@@ -136,16 +136,19 @@ class InventoryRepository {
     List<String>? serials,
     String? batchNo,
     DateTime? expiry,
+    String? branchId,
+    String? approvalId,
   }) async {
     await _client.rpc('adjust_stock', params: {
       'p_product': productId,
-      'p_branch': null,
+      'p_branch': branchId,
       'p_qty': quantity,
       'p_kind': kind,
       'p_note': note,
       'p_serials': serials,
       'p_batch_no': batchNo,
       'p_expiry': expiry == null ? null : Fmt.iso(expiry),
+      if (approvalId != null) 'p_approval': approvalId,
     });
   }
 }

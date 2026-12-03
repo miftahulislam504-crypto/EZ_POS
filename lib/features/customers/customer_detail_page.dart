@@ -15,8 +15,11 @@ import '../installments/installments_data.dart';
 import '../installments/plan_card.dart';
 import '../pos/pos_controller.dart';
 import '../sales/sales_data.dart';
+import '../crm/crm_customer_tab.dart';
+import 'customer_extra_tabs.dart';
 import 'customers_data.dart';
 import 'party_widgets.dart';
+import 'customer_payments_tab.dart';
 
 class CustomerDetailPage extends ConsumerWidget {
   const CustomerDetailPage({super.key, required this.customerId});
@@ -35,8 +38,12 @@ class CustomerDetailPage extends ConsumerWidget {
       data: (c) {
         if (c == null) return Scaffold(appBar: AppBar(), body: const EmptyState(icon: Icons.search_off_rounded, title: 'Customer not found'));
         final showPlans = user.can(Perm.installmentsView);
+        final showPayments = user.can(Perm.customersPayment);
+        final showWarranty = user.can(Perm.serviceView);
+        final showRewards = user.canAny([Perm.loyaltyView, Perm.loyaltyManage]);
+        final showInsight = user.can(Perm.crmView);
         return DefaultTabController(
-          length: showPlans ? 4 : 3,
+          length: 3 + (showPlans ? 1 : 0) + (showPayments ? 1 : 0) + (showWarranty ? 1 : 0) + (showRewards ? 1 : 0) + (showInsight ? 1 : 0),
           child: PageScaffold(
             title: c.name,
             subtitle: c.code,
@@ -48,7 +55,11 @@ class CustomerDetailPage extends ConsumerWidget {
             bottom: TabBar(isScrollable: true, tabs: [
               const Tab(text: 'Ledger'),
               const Tab(text: 'Invoices'),
+              if (showPayments) const Tab(text: 'Payments'),
               if (showPlans) const Tab(text: 'Installments'),
+              if (showWarranty) const Tab(text: 'Warranty'),
+              if (showRewards) const Tab(text: 'Rewards'),
+              if (showInsight) const Tab(text: 'Insight'),
               const Tab(text: 'Details'),
             ]),
             body: Column(
@@ -59,7 +70,11 @@ class CustomerDetailPage extends ConsumerWidget {
                     children: [
                       _LedgerTab(customerId: c.id),
                       _InvoicesTab(customerId: c.id, summary: summary),
+                      if (showPayments) CustomerPaymentsTab(customerId: c.id),
                       if (showPlans) _PlansTab(customerId: c.id),
+                      if (showWarranty) CustomerWarrantyTab(customerId: c.id),
+                      if (showRewards) CustomerRewardsTab(customer: c),
+                      if (showInsight) CustomerCrmTab(customer: c),
                       _DetailsTab(customer: c),
                     ],
                   ),
@@ -281,6 +296,7 @@ class _DetailsTab extends ConsumerWidget {
                   ? '-'
                   : [customer.emergencyName, customer.emergencyPhone].whereType<String>().where((e) => e.isNotEmpty).join('  |  ')),
               InfoRow('Installment reminders', customer.remindersEnabled ? 'On' : 'Off'),
+              InfoRow('Marketing messages', customer.marketingOptIn ? 'Agreed' : 'Not agreed'),
               InfoRow('Date of birth', customer.birthDate == null ? '-' : Fmt.date(customer.birthDate)),
               if (user.can(Perm.customersManage)) InfoRow('NID number', customer.nid ?? '-'),
               InfoRow('Notes', customer.notes ?? '-'),

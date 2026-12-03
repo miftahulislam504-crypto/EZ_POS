@@ -61,6 +61,7 @@ class TeamPage extends ConsumerWidget {
                         children: [
                           StatusPill(roleLabel(m.role), tone: m.isOwner ? Tone.brand : Tone.info, dense: true),
                           if (!m.isActive) const Padding(padding: EdgeInsets.only(top: 4), child: StatusPill('Deactivated', tone: Tone.danger, dense: true)),
+                          if (m.isActive && m.branchRestricted) const Padding(padding: EdgeInsets.only(top: 4), child: StatusPill('One branch only', tone: Tone.warning, dense: true)),
                         ],
                       ),
                     ],
@@ -155,6 +156,9 @@ class TeamPage extends ConsumerWidget {
           InfoRow('Email', m.email ?? '-'),
           InfoRow('Employee ID', m.employeeCode ?? '-'),
           InfoRow('Joined', Fmt.date(m.joinedOn)),
+          if (m.lastLoginAt != null) InfoRow('Last sign-in', Fmt.dateTime(m.lastLoginAt)),
+          const SizedBox(height: 16),
+          _BranchAssign(member: m),
           const SizedBox(height: 16),
           PickerField<String>(
             label: 'Change role',
@@ -300,6 +304,70 @@ class _RolesPageState extends ConsumerState<RolesPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+/// Chooses the branch a person belongs to, and whether they are held to it.
+/// A restricted person only sees and works in that branch (POS, stock, reports, voids, returns, transfers).
+class _BranchAssign extends ConsumerStatefulWidget {
+  const _BranchAssign({required this.member});
+
+  final Member member;
+
+  @override
+  ConsumerState<_BranchAssign> createState() => _BranchAssignState();
+}
+
+class _BranchAssignState extends ConsumerState<_BranchAssign> {
+  late String? _branch = widget.member.branchId;
+  late bool _restricted = widget.member.branchRestricted;
+  bool _saving = false;
+
+  bool get _changed => _branch != widget.member.branchId || _restricted != widget.member.branchRestricted;
+
+  Future<void> _save() async {
+    final branch = _branch;
+    if (branch == null) return;
+    setState(() => _saving = true);
+    try {
+      await ref.read(settingsRepoProvider).assignBranch(widget.member.id, branch, restricted: _restricted);
+      ref.invalidate(membersProvider);
+      if (mounted) {
+        Navigator.pop(context);
+        showToast(context, _restricted ? '${widget.member.name} is now limited to this branch' : 'Branch updated');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showToast(context, friendlyError(e), error: true);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locations = ref.watch(locationsProvider).valueOrNull ?? const [];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PickerField<String>(
+          label: 'Branch',
+          hint: 'Select a branch',
+          value: _branch,
+          options: [for (final l in locations) PickerOption(l.id, l.name, subtitle: l.kind == 'warehouse' ? 'Warehouse' : 'Branch')],
+          onChanged: (v) => setState(() => _branch = v),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _restricted,
+          onChanged: (v) => setState(() => _restricted = v),
+          title: const Text('Limit to this branch', style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: const Text('They will only see and work with this branch.'),
+        ),
+        if (_changed && _branch != null) AppButton('Save branch', icon: Icons.check_rounded, loading: _saving, dense: true, onPressed: _save),
+      ],
     );
   }
 }

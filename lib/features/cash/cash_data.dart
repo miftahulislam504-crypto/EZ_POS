@@ -238,8 +238,8 @@ class CashRepository {
     );
   }
 
-  Future<Map<String, dynamic>> dayPreview(DateTime date) async =>
-      asMap(await _client.rpc('day_closing_preview', params: {'p_branch': null, 'p_date': Fmt.iso(date)}));
+  Future<Map<String, dynamic>> dayPreview(DateTime date, {String? branchId}) async =>
+      asMap(await _client.rpc('day_closing_preview', params: {'p_branch': branchId, 'p_date': Fmt.iso(date)}));
 
   Future<Map<String, dynamic>> closeDay(Map<String, dynamic> p) async => asMap(await _client.rpc('close_day', params: {'p': p}));
 
@@ -276,6 +276,9 @@ final statementProvider =
     FutureProvider.autoDispose.family<Statement, StatementQuery>((ref, q) => ref.watch(cashRepoProvider).statement(q.accountId, q.from, q.to));
 
 final dayPreviewProvider =
-    FutureProvider.autoDispose.family<Map<String, dynamic>, DateTime>((ref, d) => ref.watch(cashRepoProvider).dayPreview(d));
+    FutureProvider.autoDispose.family<Map<String, dynamic>, DateTime>((ref, d) {
+  final branch = ref.watch(currentUserProvider.select((u) => u.branchId));
+  return ref.watch(cashRepoProvider).dayPreview(d, branchId: branch);
+});
 
 final dayClosingsProvider = FutureProvider.autoDispose<List<DayClosingRow>>((ref) => ref.watch(cashRepoProvider).closings());

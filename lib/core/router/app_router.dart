@@ -29,6 +29,8 @@ import '../../features/purchases/purchase_detail_page.dart';
 import '../../features/purchases/purchase_form_page.dart';
 import '../../features/purchases/purchase_return_page.dart';
 import '../../features/reports/reports_page.dart';
+import '../../features/reports/report_pages.dart';
+import '../../features/approvals/approvals_page.dart';
 import '../../features/sales/exchange_page.dart';
 import '../../features/sales/sale_detail_page.dart';
 import '../../features/sales/sale_return_page.dart';
@@ -49,6 +51,37 @@ import '../errors.dart';
 import '../models/app_user.dart';
 import '../widgets/buttons.dart';
 import '../widgets/feedback.dart';
+import '../../features/pricing/product_prices_page.dart';
+import '../../features/notifications/alert_settings_page.dart';
+import '../../features/notifications/message_log_page.dart';
+import '../../features/notifications/messaging_settings_page.dart';
+import '../../features/notifications/notifications_page.dart';
+import '../../features/activity/activity_page.dart';
+import '../../features/expenses/recurring_expenses_page.dart';
+import '../../features/data_tools/bulk_page.dart';
+import '../../features/data_tools/data_policy_page.dart';
+import '../../features/reports/builder/builder_data.dart';
+import '../../features/reports/builder/report_builder_page.dart';
+import '../../features/reports/builder/saved_reports_page.dart';
+import '../../features/sync/sync_page.dart';
+import '../../features/marketing/bundle_form_page.dart';
+import '../../features/marketing/gift_cards_page.dart';
+import '../../features/marketing/loyalty_page.dart';
+import '../../features/marketing/membership_page.dart';
+import '../../features/marketing/price_lists_page.dart';
+import '../../features/marketing/programs_page.dart';
+import '../../features/marketing/promotions_page.dart';
+import '../../features/orders/order_detail_page.dart';
+import '../../features/orders/order_form_page.dart';
+import '../../features/orders/orders_page.dart';
+import '../../features/orders/supplier_catalog_page.dart';
+import '../../features/crm/crm_page.dart';
+import '../../features/service/exchange_request_form_page.dart';
+import '../../features/service/exchange_request_page.dart';
+import '../../features/service/exchange_requests_page.dart';
+import '../../features/service/service_page.dart';
+import '../../features/service/service_ticket_form_page.dart';
+import '../../features/service/service_ticket_page.dart';
 
 final _rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 final _shellKey = GlobalKey<NavigatorState>(debugLabel: 'shell');
@@ -61,10 +94,21 @@ bool _allowed(String path, AppUser u) {
   bool starts(String p) => path == p || path.startsWith('$p/');
   if (starts('/settings/team') || starts('/settings/roles')) return u.can(Perm.usersManage);
   if (starts('/settings/catalog')) return u.can(Perm.productsManage);
-  if (starts('/settings/installments') || starts('/settings/branches')) return u.can(Perm.settingsManage);
+  if (starts('/settings/installments') || starts('/settings/branches') || starts('/settings/approvals')) return u.can(Perm.settingsManage);
   if (starts('/settings/business') || starts('/settings/sales') || starts('/settings/receipt') || starts('/settings/payment-methods') || starts('/settings/product-rules')) {
     return u.can(Perm.settingsManage);
   }
+  if (starts('/programs/promotions')) return u.can(Perm.promotionsManage);
+  if (starts('/programs/loyalty')) return u.canAny([Perm.loyaltyView, Perm.loyaltyManage]);
+  if (starts('/programs/membership')) return u.can(Perm.membershipManage);
+  if (starts('/programs/gift-cards')) return u.canAny([Perm.giftcardsView, Perm.giftcardsSell]);
+  if (starts('/programs')) return u.canAny([Perm.promotionsManage, Perm.loyaltyView, Perm.loyaltyManage, Perm.membershipManage, Perm.giftcardsView, Perm.giftcardsSell, Perm.pricelistsManage, Perm.productsManage]);
+  if (starts('/price-lists')) return u.can(Perm.pricelistsManage);
+  if (starts('/bundles')) return u.can(Perm.productsManage);
+  if (starts('/purchase-orders')) return u.can(Perm.purchasesView);
+  if (starts('/service')) return u.can(Perm.serviceView);
+  if (starts('/crm')) return u.can(Perm.crmView);
+  if (starts('/exchanges')) return u.canAny([Perm.exchangesRequest, Perm.exchangesDecide]);
   if (starts('/pos')) return u.can(Perm.salesCreate);
   if (starts('/installments')) return u.can(Perm.installmentsView);
   if (starts('/cash')) return u.canAny([Perm.cashView, Perm.accountsView]);
@@ -183,6 +227,60 @@ final routerProvider = Provider<GoRouter>((ref) {
       full('/inventory/serials', (s) => SerialLookupPage(initial: s.uri.queryParameters['q'])),
       full('/inventory/expiry', (_) => const ExpiryPage()),
       full('/cash/day-closing', (_) => const DayClosingPage()),
+      full('/reports/all', (_) => const ReportsHubPage()),
+      full('/reports/sales', (_) => const SalesByPage()),
+      full('/reports/discounts', (_) => const DiscountReportPage()),
+      full('/reports/tax', (_) => const TaxReportPage()),
+      full('/reports/returns', (_) => const ReturnsReportPage()),
+      full('/reports/top-customers', (_) => const TopCustomersPage()),
+      full('/reports/profit-loss', (_) => const ProfitLossPage()),
+      full('/reports/analytics', (_) => const AnalyticsPage()),
+      full('/reports/aging', (_) => const CustomerAgingPage()),
+      full('/reports/invoice-dues', (_) => const InvoiceDuesPage()),
+      full('/reports/collections', (_) => const CollectionsReportPage()),
+      full('/reports/payables', (_) => const SupplierPayablesPage()),
+      full('/reports/supplier-aging', (_) => const SupplierAgingPage()),
+      full('/reports/purchases', (_) => const PurchasesReportPage()),
+      full('/reports/expenses', (_) => const ExpensesReportPage()),
+      full('/reports/builder', (s) => ReportBuilderPage(initial: s.extra is SavedReport ? s.extra as SavedReport : null)),
+      full('/reports/saved', (_) => const SavedReportsPage()),
+      full('/reports/saved/:id', (s) => SnapshotPage(snapshotId: s.pathParameters['id']!)),
+      full('/data', (_) => const BulkPage()),
+      full('/settings/data-policy', (_) => const DataPolicyPage()),
+      full('/reports/branches', (_) => const BranchComparisonPage()),
+      full('/reports/locations', (_) => const StockByLocationPage()),
+      full('/approvals', (_) => const ApprovalsPage()),
+      full('/notifications', (_) => const NotificationsPage()),
+      full('/sync', (_) => const SyncPage()),
+      full('/programs', (_) => const ProgramsHubPage()),
+      full('/programs/promotions', (_) => const PromotionsPage()),
+      full('/programs/loyalty', (_) => const LoyaltyPage()),
+      full('/programs/membership', (_) => const MembershipPage()),
+      full('/programs/gift-cards', (_) => const GiftCardsPage()),
+      full('/price-lists', (_) => const PriceListsPage()),
+      full('/price-lists/:id', (s) => PriceListDetailPage(listId: s.pathParameters['id']!)),
+      full('/bundles', (_) => const BundlesPage()),
+      full('/bundles/new', (_) => const BundleFormPage()),
+      full('/bundles/:id', (s) => BundleFormPage(bundleId: s.pathParameters['id'])),
+      full('/purchase-orders', (_) => const OrdersPage()),
+      full('/purchase-orders/new', (_) => const OrderFormPage()),
+      full('/purchase-orders/:id/edit', (s) => OrderFormPage(orderId: s.pathParameters['id'])),
+      full('/purchase-orders/:id', (s) => OrderDetailPage(orderId: s.pathParameters['id']!)),
+      full('/suppliers/:id/catalog', (s) => SupplierCatalogPage(supplierId: s.pathParameters['id']!)),
+      full('/service', (_) => const ServicePage()),
+      full('/service/new', (s) => ServiceTicketFormPage(warrantyId: s.uri.queryParameters['warranty'])),
+      full('/service/:id', (s) => ServiceTicketPage(ticketId: s.pathParameters['id']!)),
+      full('/crm', (_) => const CrmPage()),
+      full('/exchanges', (_) => const ExchangeRequestsPage()),
+      full('/exchanges/new', (s) => ExchangeRequestFormPage(saleId: s.uri.queryParameters['sale'] ?? '', ticketId: s.uri.queryParameters['ticket'])),
+      full('/exchanges/:id', (s) => ExchangeRequestPage(requestId: s.pathParameters['id']!)),
+      full('/activity', (_) => const ActivityPageScreen()),
+      full('/expenses/recurring', (_) => const RecurringExpensesPage()),
+      full('/messages', (_) => const MessageLogPage()),
+      full('/settings/alerts', (_) => const AlertSettingsPage()),
+      full('/settings/messaging', (_) => const MessagingSettingsPage()),
+      full('/settings/message-templates', (_) => const MessageTemplatesPage()),
+      full('/settings/approvals', (_) => const ApprovalRulesPage()),
       full('/cash/accounts', (_) => const AccountsPage()),
       full('/cash/accounts/:id', (s) => AccountStatementPage(accountId: s.pathParameters['id']!)),
       full('/purchases/:id/return', (s) => PurchaseReturnPage(purchaseId: s.pathParameters['id']!)),
@@ -190,6 +288,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       full('/products/new', (_) => const ProductFormPage()),
       full('/products/labels', (s) => BarcodeLabelsPage(initialProductId: s.uri.queryParameters['product'])),
       full('/products/:id/edit', (s) => ProductFormPage(productId: s.pathParameters['id'])),
+      full('/products/:id/prices', (s) => ProductPricesPage(productId: s.pathParameters['id']!)),
       full('/customers/new', (_) => const CustomerFormPage()),
       full('/customers/:id', (s) => CustomerDetailPage(customerId: s.pathParameters['id']!)),
       full('/customers/:id/edit', (s) => CustomerFormPage(customerId: s.pathParameters['id'])),

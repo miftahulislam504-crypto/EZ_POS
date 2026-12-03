@@ -15,6 +15,7 @@ import '../products/products_data.dart';
 import 'inventory_data.dart';
 import 'serial_widgets.dart';
 import 'tracking_data.dart';
+import '../approvals/approval_helper.dart';
 
 Future<void> showAdjustStockSheet(
   BuildContext context,
@@ -105,8 +106,20 @@ class _AdjustFormState extends ConsumerState<_AdjustForm> {
       if (!mounted) return;
     }
     setState(() => _saving = true);
-    try {
-      await ref.read(inventoryRepoProvider).adjust(
+    final branchId = ref.read(currentUserProvider).branchId;
+    // Opening stock is exempt in the database, so the gate lets it through without a request.
+    final done = await ApprovalHelper.guard(
+      context,
+      ref,
+      type: 'stock_adjustment',
+      summary: 'Stock adjustment (${_kind.replaceAll('_', ' ')}) of ${Fmt.qty(qty)}',
+      entityType: 'product',
+      entityId: widget.productId,
+      reason: _note.text.trim().isEmpty ? null : _note.text.trim(),
+      onError: (e) {
+        if (mounted) showToast(context, friendlyError(e), error: true);
+      },
+      action: (approvalId) => ref.read(inventoryRepoProvider).adjust(
             productId: widget.productId,
             kind: _kind,
             quantity: qty,
@@ -114,22 +127,22 @@ class _AdjustFormState extends ConsumerState<_AdjustForm> {
             serials: tracked ? _serials : null,
             batchNo: _batch.text.trim().isEmpty ? null : _batch.text.trim(),
             expiry: _adding ? _expiry : null,
-          );
-      ref.invalidate(stockReportProvider);
-      ref.invalidate(stockMovementsProvider);
-      ref.invalidate(productsProvider);
-      ref.invalidate(dashboardSummaryProvider);
-      ref.invalidate(stockUnitsProvider);
-      if (mounted) {
-        Navigator.pop(context);
-        showToast(context, 'Stock updated');
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _saving = false);
-        showToast(context, friendlyError(e), error: true);
-      }
+            branchId: branchId,
+            approvalId: approvalId,
+          ),
+    );
+    if (!mounted) return;
+    if (!done) {
+      setState(() => _saving = false);
+      return;
     }
+    ref.invalidate(stockReportProvider);
+    ref.invalidate(stockMovementsProvider);
+    ref.invalidate(productsProvider);
+    ref.invalidate(dashboardSummaryProvider);
+    ref.invalidate(stockUnitsProvider);
+    Navigator.pop(context);
+    showToast(context, 'Stock updated');
   }
 
   @override

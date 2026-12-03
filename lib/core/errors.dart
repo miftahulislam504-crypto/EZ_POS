@@ -11,6 +11,7 @@ String friendlyError(Object e) {
   }
   if (e is PostgrestException) {
     final m = e.message;
+    if (m.startsWith('APPROVAL_REQUIRED')) return approvalMessage(m);
     if (m.contains('products_sku_uq')) return 'This SKU is already used by another product.';
     if (m.contains('products_barcode_uq')) return 'This barcode is already assigned to another product.';
     if (m.contains('customers_phone_uq')) return 'A customer with this phone number already exists.';
@@ -34,4 +35,25 @@ String friendlyError(Object e) {
     return 'No internet connection. Check your network and try again.';
   }
   return s.replaceFirst('Exception: ', '');
+}
+
+/// The database stops an action that needs a manager's approval with 'APPROVAL_REQUIRED|type|amount|text'.
+bool isApprovalRequired(Object e) {
+  final m = e is PostgrestException ? e.message : e.toString();
+  return m.contains('APPROVAL_REQUIRED');
+}
+
+String approvalMessage(String m) {
+  final parts = m.split('|');
+  return parts.length >= 4 ? parts[3] : 'Manager approval is needed for this action.';
+}
+
+/// The approval type and amount carried by an APPROVAL_REQUIRED error, or null.
+({String type, double amount})? approvalInfo(Object e) {
+  final m = e is PostgrestException ? e.message : e.toString();
+  final i = m.indexOf('APPROVAL_REQUIRED|');
+  if (i < 0) return null;
+  final parts = m.substring(i).split('|');
+  if (parts.length < 3) return null;
+  return (type: parts[1], amount: double.tryParse(parts[2]) ?? 0);
 }

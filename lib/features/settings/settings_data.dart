@@ -19,6 +19,9 @@ class Member {
     this.email,
     this.employeeCode,
     this.joinedOn,
+    this.branchId,
+    this.branchRestricted = false,
+    this.lastLoginAt,
   });
 
   final String id;
@@ -30,6 +33,9 @@ class Member {
   final String? email;
   final String? employeeCode;
   final DateTime? joinedOn;
+  final String? branchId;
+  final bool branchRestricted;
+  final DateTime? lastLoginAt;
 
   bool get isOwner => role == 'owner';
 
@@ -43,6 +49,9 @@ class Member {
         email: j['email'] as String?,
         employeeCode: j['employee_code'] as String?,
         joinedOn: parseDate(j['joined_on']),
+        branchId: j['branch_id'] as String?,
+        branchRestricted: j['branch_restricted'] == true,
+        lastLoginAt: parseDate(j['last_login_at']),
       );
 }
 
@@ -82,6 +91,10 @@ class SettingsRepository {
   }
 
   Future<void> updateMember(String id, Map<String, dynamic> data) => _client.from('business_members').update(data).eq('id', id);
+
+  /// Puts a person in a branch. Restricted people only see and work in that branch.
+  Future<void> assignBranch(String memberId, String branchId, {required bool restricted}) =>
+      _client.rpc('assign_member_branch', params: {'p_member': memberId, 'p_branch': branchId, 'p_restricted': restricted});
 
   Future<void> createStaff({required String email, required String password, required String fullName, required String role, String? phone}) async {
     await _client.functions.invoke('create-staff', body: {

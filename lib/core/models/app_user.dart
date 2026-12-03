@@ -44,12 +44,40 @@ class Perm {
   static const accountsManage = 'accounts.manage';
   static const customersDocuments = 'customers.documents';
   static const returnsOverrideWindow = 'returns.override_window';
+  static const activityView = 'activity.view';
+  static const approvalsDecide = 'approvals.decide';
+  static const reportsExport = 'reports.export';
+  static const bulkImport = 'bulk.import';
+  static const pricingManage = 'pricing.manage';
+  static const notificationsManage = 'notifications.manage';
+  static const dataExport = 'data.export';
+  static const loyaltyView = 'loyalty.view';
+  static const loyaltyManage = 'loyalty.manage';
+  static const membershipManage = 'membership.manage';
+  static const giftcardsView = 'giftcards.view';
+  static const giftcardsSell = 'giftcards.sell';
+  static const giftcardsManage = 'giftcards.manage';
+  static const promotionsManage = 'promotions.manage';
+  static const pricelistsManage = 'pricelists.manage';
+  static const poManage = 'po.manage';
+  static const poApprove = 'po.approve';
+  static const serviceView = 'service.view';
+  static const serviceManage = 'service.manage';
+  static const serviceBill = 'service.bill';
+  static const warrantyManage = 'warranty.manage';
+  static const exchangesRequest = 'exchanges.request';
+  static const exchangesDecide = 'exchanges.decide';
+  static const crmView = 'crm.view';
+  static const crmManage = 'crm.manage';
+  static const crmCampaigns = 'crm.campaigns';
 
   /// Grouped for the role editor: group title -> (key, label).
   static const Map<String, List<(String, String)>> groups = {
     'Dashboard and reports': [
       (dashboardView, 'View dashboard'),
       (reportsView, 'View reports and profit'),
+      (reportsExport, 'Export reports to PDF, Excel and CSV'),
+      (activityView, 'View the employee activity log'),
     ],
     'Sales': [
       (salesView, 'View sales'),
@@ -59,6 +87,8 @@ class Perm {
       (salesVoid, 'Void sales'),
       (returnsCreate, 'Create sales returns'),
       (returnsOverrideWindow, 'Approve returns after the return period'),
+      (approvalsDecide, 'Approve or reject approval requests'),
+      (pricingManage, 'Manage branch prices, promotions and discount limits'),
     ],
     'Customers': [
       (customersView, 'View customers'),
@@ -75,6 +105,7 @@ class Perm {
     'Products and stock': [
       (productsView, 'View products'),
       (productsManage, 'Add and edit products'),
+      (bulkImport, 'Bulk import products, customers and suppliers'),
       (inventoryView, 'View stock'),
       (inventoryAdjust, 'Adjust stock'),
     ],
@@ -105,9 +136,38 @@ class Perm {
       (expensesCreate, 'Add expenses'),
       (expensesVoid, 'Void expenses'),
     ],
+    'Promotions and loyalty': [
+      (promotionsManage, 'Manage promotions and coupons'),
+      (pricelistsManage, 'Manage wholesale and group price lists'),
+      (loyaltyView, 'See loyalty points'),
+      (loyaltyManage, 'Change loyalty rules and adjust points'),
+      (membershipManage, 'Manage membership plans and enrol customers'),
+      (giftcardsView, 'Look up gift cards'),
+      (giftcardsSell, 'Sell and reload gift cards'),
+      (giftcardsManage, 'Void gift cards and write off expired balances'),
+    ],
+    'Purchase orders': [
+      (poManage, 'Create, send and receive purchase orders'),
+      (poApprove, 'Approve purchase orders'),
+    ],
+    'Service and warranty': [
+      (serviceView, 'Look up warranties and view service tickets'),
+      (serviceManage, 'Open and work on service tickets'),
+      (serviceBill, 'Bill service tickets'),
+      (warrantyManage, 'Extend or void a warranty'),
+      (exchangesRequest, 'Request a product exchange'),
+      (exchangesDecide, 'Approve, receive, inspect and complete exchanges'),
+    ],
+    'Customer insight (CRM)': [
+      (crmView, 'View customer insight and segments'),
+      (crmManage, 'Add notes, tags and tasks, and save segments'),
+      (crmCampaigns, 'Send campaigns to customer segments'),
+    ],
     'Administration': [
       (settingsManage, 'Change business settings'),
       (usersManage, 'Manage team and roles'),
+      (notificationsManage, 'Manage alerts, message templates and messaging'),
+      (dataExport, 'Export all business data and manage the data policy'),
     ],
   };
 
@@ -191,6 +251,7 @@ class AppUser {
     required this.branchName,
     required this.permissions,
     this.email,
+    this.branchRestricted = false,
   });
 
   final String userId;
@@ -202,6 +263,22 @@ class AppUser {
   final String branchId;
   final String branchName;
   final Set<String> permissions;
+
+  /// A restricted user only works in their own branch. Everyone else can switch the working location.
+  final bool branchRestricted;
+
+  AppUser withBranch(String id, String name) => AppUser(
+        userId: userId,
+        memberId: memberId,
+        fullName: fullName,
+        role: role,
+        business: business,
+        branchId: id,
+        branchName: name,
+        permissions: permissions,
+        email: email,
+        branchRestricted: branchRestricted,
+      );
 
   String get businessId => business.id;
   bool get isOwner => role == 'owner';

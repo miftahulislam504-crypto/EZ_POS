@@ -96,6 +96,7 @@ class _DayClosingPageState extends ConsumerState<DayClosingPage> {
     });
     try {
       await ref.read(cashRepoProvider).closeDay({
+        'branch_id': ref.read(currentUserProvider).branchId,
         'closing_date': Fmt.iso(_date),
         'counted_cash': Fmt.parse(_counted.text),
         'difference_reason': _reason.text.trim().isEmpty ? null : _reason.text.trim(),

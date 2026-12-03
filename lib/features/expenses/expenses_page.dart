@@ -17,6 +17,8 @@ import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 import '../../core/security/password_confirm.dart';
 import 'expenses_data.dart';
+import '../approvals/approval_helper.dart';
+import 'package:go_router/go_router.dart';
 
 class ExpensesPage extends ConsumerStatefulWidget {
   const ExpensesPage({super.key});
@@ -39,6 +41,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     return PageScaffold(
       title: 'Expenses',
       maxWidth: 900,
+      actions: [IconButton(tooltip: 'Recurring expenses', icon: const Icon(Icons.event_repeat_rounded), onPressed: () => context.push('/expenses/recurring'))],
       floatingActionButton: user.can(Perm.expensesCreate)
           ? FloatingActionButton.extended(onPressed: () => showExpenseSheet(context, ref), icon: const Icon(Icons.add_rounded), label: const Text('Add expense'))
           : null,
@@ -248,8 +251,14 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
       _error = null;
       _saving = true;
     });
-    try {
-      await ref.read(expenseRepoProvider).create({
+    final done = await ApprovalHelper.guard(
+      context,
+      ref,
+      type: 'expense',
+      summary: 'Expense: ${_title.text.trim()}',
+      amount: Fmt.parse(_amount.text),
+      onError: (e) => setState(() => _error = friendlyError(e)),
+      action: (approvalId) => ref.read(expenseRepoProvider).create({
         'title': _title.text.trim(),
         'amount': Fmt.parse(_amount.text),
         'category_id': _categoryId,
@@ -259,20 +268,18 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
         'note': _note.text.trim(),
         'is_recurring': _recurring,
         'recurrence': _recurring ? _recurrence : null,
-      });
-      refreshAfterTransaction(ref);
-      if (mounted) {
-        Navigator.pop(context);
-        showToast(context, 'Expense saved');
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = friendlyError(e);
-        });
-      }
+        'branch_id': ref.read(currentUserProvider).branchId,
+        if (approvalId != null) 'approval_id': approvalId,
+      }),
+    );
+    if (!mounted) return;
+    if (!done) {
+      setState(() => _saving = false);
+      return;
     }
+    refreshAfterTransaction(ref);
+    Navigator.pop(context);
+    showToast(context, 'Expense saved');
   }
 
   @override

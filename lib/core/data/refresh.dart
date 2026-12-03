@@ -8,6 +8,9 @@ import '../../features/installments/installments_data.dart';
 import '../../features/inventory/inventory_data.dart';
 import '../../features/inventory/tracking_data.dart';
 import '../../features/inventory/transfers_data.dart';
+import '../../features/marketing/marketing_data.dart';
+import '../../features/orders/orders_data.dart';
+import '../../features/service/service_data.dart';
 import '../../features/products/products_data.dart';
 import '../../features/purchases/purchases_data.dart';
 import '../../features/reports/reports_data.dart';
@@ -67,6 +70,19 @@ void refreshAfterTransaction(WidgetRef ref) {
     statementProvider,
     dayPreviewProvider,
     dayClosingsProvider,
+    // Phase 4
+    comboAvailabilityProvider,
+    loyaltySummaryProvider,
+    loyaltyLedgerProvider,
+    giftCardsProvider,
+    giftCardTxnsProvider,
+    customerMembershipsProvider,
+    purchaseOrdersProvider,
+    purchaseOrderProvider,
+    poLinesProvider,
+    serviceTicketsProvider,
+    serviceTicketProvider,
+    ticketPartsProvider,
   ];
   for (final p in providers) {
     ref.invalidate(p);

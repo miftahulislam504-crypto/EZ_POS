@@ -10,8 +10,9 @@ import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 import '../cash/cash_data.dart';
 import '../inventory/tracking_data.dart';
+import 'settings_data.dart';
 
-/// Branches, warehouses and cash counters. Per-branch POS, price and user restrictions arrive with Phase 3.
+/// Branches, warehouses and cash counters, with a code, a manager and whether the location may sell.
 class BranchesPage extends ConsumerWidget {
   const BranchesPage({super.key});
 
@@ -30,6 +31,14 @@ class BranchesPage extends ConsumerWidget {
     final c = context.colors;
     final branches = ref.watch(branchesProvider);
     final registers = ref.watch(registersProvider).valueOrNull ?? const <RegisterRow>[];
+    final members = ref.watch(membersProvider).valueOrNull ?? const <Member>[];
+    String? managerName(String? id) {
+      for (final m in members) {
+        if (m.id == id) return m.name;
+      }
+      return null;
+    }
+
     return PageScaffold(
       title: 'Branches and counters',
       maxWidth: 760,
@@ -56,7 +65,18 @@ class BranchesPage extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(b.name, style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                                Text([b.isWarehouse ? 'Warehouse' : 'Branch', if (b.isDefault) 'Main', if (!b.isActive) 'Inactive', if ((b.address ?? '').isNotEmpty) b.address!].join('  |  '), style: context.text.bodySmall?.copyWith(color: c.textMuted)),
+                                Text(
+                                  [
+                                    b.isWarehouse ? 'Warehouse' : 'Branch',
+                                    if ((b.code ?? '').isNotEmpty) b.code!,
+                                    if (b.isDefault) 'Main',
+                                    if (!b.isActive) 'Inactive',
+                                    if (!b.isWarehouse && !b.allowSales) 'Sales off',
+                                    if (managerName(b.managerMemberId) != null) 'Manager: ${managerName(b.managerMemberId)}',
+                                    if ((b.address ?? '').isNotEmpty) b.address!,
+                                  ].join('  |  '),
+                                  style: context.text.bodySmall?.copyWith(color: c.textMuted),
+                                ),
                               ],
                             ),
                           ),
@@ -97,6 +117,10 @@ class _BranchFormState extends ConsumerState<_BranchForm> {
   late final _name = TextEditingController(text: widget.branch?.name);
   late final _address = TextEditingController(text: widget.branch?.address);
   late final _phone = TextEditingController(text: widget.branch?.phone);
+  late final _code = TextEditingController(text: widget.branch?.code);
+  late final _notes = TextEditingController(text: widget.branch?.notes);
+  late String? _manager = widget.branch?.managerMemberId;
+  late bool _allowSales = widget.branch?.allowSales ?? true;
   late String _kind = widget.branch?.kind ?? 'branch';
   late bool _active = widget.branch?.isActive ?? true;
   bool _saving = false;
@@ -107,6 +131,8 @@ class _BranchFormState extends ConsumerState<_BranchForm> {
     _name.dispose();
     _address.dispose();
     _phone.dispose();
+    _code.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
@@ -123,6 +149,10 @@ class _BranchFormState extends ConsumerState<_BranchForm> {
         'address': _address.text.trim(),
         'phone': _phone.text.trim(),
         'kind': _kind,
+        'code': _code.text.trim(),
+        'manager_member_id': _manager,
+        'allow_sales': _kind == 'branch' && _allowSales,
+        'notes': _notes.text.trim(),
         'is_active': _active,
       });
       if (mounted) Navigator.pop(context, true);
@@ -153,6 +183,31 @@ class _BranchFormState extends ConsumerState<_BranchForm> {
         AppTextField(controller: _address, label: 'Address', maxLines: 2),
         const SizedBox(height: 14),
         AppTextField(controller: _phone, label: 'Phone', keyboardType: TextInputType.phone),
+        const SizedBox(height: 14),
+        FieldRow([
+          AppTextField(controller: _code, label: 'Code', hint: 'DHK-01', textCapitalization: TextCapitalization.characters),
+          PickerField<String>(
+            label: 'Manager',
+            hint: 'None',
+            value: _manager,
+            allowClear: true,
+            options: [
+              for (final m in ref.watch(membersProvider).valueOrNull ?? const <Member>[])
+                if (m.isActive) PickerOption(m.id, m.name, subtitle: roleLabel(m.role)),
+            ],
+            onChanged: (v) => setState(() => _manager = v),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        AppTextField(controller: _notes, label: 'Notes (optional)', maxLines: 2),
+        if (_kind == 'branch')
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _allowSales,
+            onChanged: (v) => setState(() => _allowSales = v),
+            title: const Text('Sales allowed', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Turn off for a back store that only holds stock.'),
+          ),
         if (widget.branch != null && !(widget.branch!.isDefault))
           SwitchListTile(contentPadding: EdgeInsets.zero, value: _active, onChanged: (v) => setState(() => _active = v), title: const Text('Active', style: TextStyle(fontWeight: FontWeight.w700))),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: TextStyle(color: context.colors.danger, fontWeight: FontWeight.w700))),

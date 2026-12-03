@@ -5,9 +5,14 @@ import 'package:go_router/go_router.dart';
 import '../../core/data/providers.dart';
 import '../../core/models/app_user.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/branch_switcher.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 import '../auth/auth_pages.dart';
+import '../notifications/notification_bell.dart';
+import '../activity/activity_data.dart';
+import '../expenses/recurring_expenses_page.dart';
+import '../sync/offline_banner.dart';
 
 class _Dest {
   const _Dest(this.label, this.icon, this.selectedIcon, this.path, this.allowed, {this.mobile = false});
@@ -46,6 +51,8 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
+    ref.watch(sessionLogProvider);
+    ref.watch(autoPostRecurringProvider);
     final wide = Breakpoints.isWide(context);
 
     if (wide) {
@@ -54,7 +61,7 @@ class AppShell extends ConsumerWidget {
         body: Row(
           children: [
             _Sidebar(user: user, items: items, isActive: _active),
-            Expanded(child: child),
+            Expanded(child: Column(children: [Expanded(child: child), const OfflineBanner()])),
           ],
         ),
       );
@@ -66,7 +73,11 @@ class AppShell extends ConsumerWidget {
 
     return Scaffold(
       body: child,
-      bottomNavigationBar: Container(
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const OfflineBanner(),
+          Container(
         decoration: BoxDecoration(border: Border(top: BorderSide(color: context.colors.border))),
         child: NavigationBar(
           selectedIndex: index,
@@ -76,6 +87,8 @@ class AppShell extends ConsumerWidget {
             for (final d in mobile) NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selectedIcon), label: d.label),
           ],
         ),
+      ),
+        ],
       ),
     );
   }
@@ -114,6 +127,10 @@ class _Sidebar extends ConsumerWidget {
                   ),
                 ],
               ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 0, 4, 12),
+              child: Row(children: [Expanded(child: BranchSwitcher(inverted: true, expand: true)), NotificationBell(inverted: true)]),
             ),
             Expanded(
               child: ListView(

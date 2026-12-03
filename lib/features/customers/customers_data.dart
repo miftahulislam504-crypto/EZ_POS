@@ -21,6 +21,7 @@ class Customer {
     this.emergencyName,
     this.emergencyPhone,
     this.remindersEnabled = true,
+    this.marketingOptIn = false,
     this.group = 'regular',
     this.notes,
     this.isActive = true,
@@ -45,6 +46,9 @@ class Customer {
 
   /// When off, no installment reminders are listed or sent for this customer.
   final bool remindersEnabled;
+
+  /// True when the customer agreed to receive offers and campaigns. Reminders about their own purchases are separate.
+  final bool marketingOptIn;
   final String group;
   final String? notes;
   final bool isActive;
@@ -72,6 +76,7 @@ class Customer {
         emergencyName: j['emergency_contact_name'] as String?,
         emergencyPhone: j['emergency_contact_phone'] as String?,
         remindersEnabled: j['reminders_enabled'] != false,
+        marketingOptIn: j['marketing_opt_in'] == true,
         group: (j['customer_group'] as String?) ?? 'regular',
         notes: j['notes'] as String?,
         isActive: j['is_active'] != false,

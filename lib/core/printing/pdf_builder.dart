@@ -74,6 +74,9 @@ class PdfBuilder {
 
   static pw.ThemeData? _theme;
 
+  /// The shared PDF theme (Noto Sans with Bengali fallback) for other generated documents such as report exports.
+  static Future<pw.ThemeData> theme() => _loadTheme();
+
   static Future<pw.ThemeData> _loadTheme() async {
     if (_theme != null) return _theme!;
     try {

@@ -56,7 +56,19 @@ const unitStatusLabels = {
 };
 
 class BranchOption {
-  const BranchOption({required this.id, required this.name, required this.kind, this.address, this.phone, this.isDefault = false, this.isActive = true});
+  const BranchOption({
+    required this.id,
+    required this.name,
+    required this.kind,
+    this.address,
+    this.phone,
+    this.isDefault = false,
+    this.isActive = true,
+    this.code,
+    this.managerMemberId,
+    this.allowSales = true,
+    this.notes,
+  });
 
   final String id;
   final String name;
@@ -65,6 +77,10 @@ class BranchOption {
   final String? phone;
   final bool isDefault;
   final bool isActive;
+  final String? code;
+  final String? managerMemberId;
+  final bool allowSales;
+  final String? notes;
 
   bool get isWarehouse => kind == 'warehouse';
 
@@ -76,6 +92,10 @@ class BranchOption {
         phone: j['phone'] as String?,
         isDefault: j['is_default'] == true,
         isActive: j['is_active'] != false,
+        code: j['code'] as String?,
+        managerMemberId: j['manager_member_id'] as String?,
+        allowSales: j['allow_sales'] != false,
+        notes: j['notes'] as String?,
       );
 }
 

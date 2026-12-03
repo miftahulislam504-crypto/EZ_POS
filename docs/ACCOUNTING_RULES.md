@@ -121,3 +121,106 @@ Dates use the business time zone (default Asia/Dhaka). A day runs midnight to mi
 - Closing compares counted cash with the system cash balance and posts the difference as a `cash_difference` movement at
   the end of that day. Reopening reverses that movement and keeps the old record.
 - Cash accounts may go negative (shops often start without an opening balance). Bank and mobile banking accounts cannot.
+
+## Phase 3 rules
+
+### Profit and loss (`report_profit_loss`)
+- Gross sales = sum of the line totals of completed sales in the period, tax included (it equals the sum of the invoice totals).
+- Sales returns = value of returns made in the period, by return date. Net sales = gross sales less returns.
+- Revenue = line net amounts after discount, without tax, less the net amounts of returned lines.
+- Cost of goods sold = the cost snapshot stored on each sold line, less the cost of returned lines (returns reverse cost).
+- Gross profit = revenue less cost of goods sold. This is the "profit" the dashboard shows, and the two always agree.
+- Service charges on installment sales are shown as their own line and recognised at the sale date.
+- Operating expenses = approved expenses by expense date. Pending and void expenses are not counted.
+- Stock written off = damage, loss, expiry and downward corrections valued at the product's average cost at the time.
+  Upward corrections are not income.
+- Net profit = gross profit + service charges - operating expenses - stock written off.
+- Grouped by product, category or brand the report stops at gross profit less write-offs. Expenses and service charges
+  cannot be traced to a product, so net profit is shown only in the summary and for branch, day and month groups.
+
+### Aging (`report_customer_aging`, `report_supplier_aging`)
+- Regular invoices age from the invoice date. Installments age from each unpaid installment's due date and are "not due"
+  until that date.
+- Buckets: 0-30, 31-60, 61-90 and over 90 days. Anything on the ledger that is not an open invoice or installment
+  (opening balance, adjustments) is shown as "other" so the total always equals the ledger balance. Advances (a negative
+  balance) are shown apart and are not netted against dues.
+- With a branch filter only that branch's invoices count, so there is no "other" and no advance column.
+- Supplier bills age from the purchase date. A bill with a payment date in the past is also counted as past its payment
+  date. When a supplier has credit days, new purchases get that payment date automatically.
+
+### Collections (`report_collections`)
+Money received from customers: at the counter, due payments and installments, less money paid back on voided sales and
+on reversed customer payments. It reads the account transactions, so it always agrees with the cash and account balances.
+
+### Branch limits
+- A user can be limited to one branch (never an owner). The limit applies to what the user can read (sales, purchases,
+  stock, expenses, payments, cash, installments and transfers of that branch only), to the branch used for new sales,
+  purchases, adjustments and expenses, to voids and returns of a sale, and to every report (the branch argument is forced).
+- Customers and suppliers stay shared: a restricted cashier sees every customer, and a customer payment may settle invoices
+  of other branches (oldest first), because the customer's account is one account.
+- Locations of kind warehouse, or with "allow sales" off, refuse sales.
+- A location that still holds stock or has open transfers cannot be closed.
+
+### Approvals (business rule 10)
+- Rules are set per action: discount, void, return or exchange, stock adjustment or count, expense, correction of a
+  customer payment. Each has an on/off switch and a limit (a percentage for discounts, money for the rest; empty = always).
+- Without a saved rule only the correction of a customer payment needs approval.
+- A person with the approval permission (owners always) who also holds the permission for the action is never stopped.
+  Everyone else is stopped when the rule is on and the amount reaches the limit, or when they lack the permission itself.
+- An approval is for one person, one record, up to the approved amount, usable once, and valid for 24 hours
+  (setting `approval_ttl_hours`). The requester performs the action, so both people appear in the activity log.
+  Nobody approves their own request, except an owner.
+- A product can carry its own maximum discount percent. Going above it needs approval even when the discount rule is off.
+- Recurring expenses are approved once, by whoever saves the template, and not again for each occurrence.
+
+### Correcting a customer payment (`reverse_customer_payment`)
+The payment is kept as void with its reason. Invoices it settled become due again, the customer ledger gets a reversing
+entry, and the money leaves the account it went into. The collection report and the dashboard count the reversal.
+Installment payments are corrected on the installment plan, not here.
+
+### Customer messages
+- A message is queued only when the channel is switched on in Settings, the customer has not switched reminders off, and
+  the customer has a number (SMS, WhatsApp) or an email. At most `max_per_day` messages per customer per day.
+- Messages created inside the quiet hours wait until they end. Each message has a key, so the same event never queues twice.
+- A failed message is tried again later, up to three times. A sent installment reminder is also written to the installment
+  reminder log, so the no-repeat rule of Phase 2 keeps working.
+
+### Data policy
+- Financial records (sales, payments, stock, ledgers) are never deleted by any retention or purge function.
+- Only working data past its retention is purged: activity entries (default 730 days, minimum 365), read alerts (90 days),
+  finished messages (180 days), import records and used or expired approvals (365 days).
+- Closing a business is requested by the owner and waits 30 days. Nothing is deleted by the request itself.
+
+## Phase 4 rules
+
+### Gift cards (liability, not income)
+Selling a card: money in on the account the customer paid, the same amount out on the system account "Gift card". Nothing
+is sales income. Spending a card: the sale is paid into the "Gift card" account, so revenue is recognised then. The balance
+of the "Gift card" account is minus what is still owed to holders. Void of an unused card reverses both entries. A write-off
+of an expired card removes the liability and is not counted as income in the profit report. A sale paid in part with a card
+cannot be refunded in cash.
+
+### Discounts from programs
+Promotions, the membership discount and bundle savings are discounts on the sale lines, so net sales, tax and profit already
+reflect them (tax is on the discounted amount). Loyalty points spent are an invoice discount. The amount each offer gave is
+stored in `promotion_applications` and on the sale (`program_discount`, `loyalty_discount`).
+
+### Loyalty points
+Points are a liability tracked in `loyalty_ledger` (value = points x the point value). Earned on the paid share of the sale
+at the time of sale, on the amount before tax unless the owner chose the total. A return takes back its proportional
+share, a void takes back all earned points and returns spent points. Expired points leave the balance when read or by the
+daily job.
+
+### Bundles
+A bundle is sold as one line per component. The bundle price is shared in proportion to the components' normal prices, the
+difference is stored as the line's program discount. Cost, stock, serial numbers and returns therefore work per component.
+
+### Warranty and service
+A warranty record is made at sale for every product with warranty months (one per serial unit, or one per line). Service
+billing is a normal sale. Covered parts are on the invoice at their price with the full amount discounted, so their cost is
+the warranty cost; labour is waived. Parts leave stock when the ticket is billed.
+
+### Purchase orders
+An order is a promise, not a purchase: stock and supplier balance change only when goods are received, and receiving goes
+through `create_purchase`. Receiving more or less than ordered is recorded on the order.
+

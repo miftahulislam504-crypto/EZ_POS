@@ -16,6 +16,7 @@ import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 import '../suppliers/suppliers_data.dart';
 import 'customers_data.dart';
+import '../../core/offline/offline_queue.dart';
 
 enum PartyKind { customer, supplier }
 
@@ -262,9 +263,21 @@ class _PaymentFormState extends ConsumerState<_PaymentForm> {
         'client_ref': _clientRef,
         if (_manual) 'allocations': _allocations(amount),
       };
-      final res = _isCustomer
-          ? await ref.read(customerRepoProvider).receivePayment(payload)
-          : await ref.read(supplierRepoProvider).makePayment(payload);
+      final Map<String, dynamic> res;
+      try {
+        res = _isCustomer ? await ref.read(customerRepoProvider).receivePayment(payload) : await ref.read(supplierRepoProvider).makePayment(payload);
+      } catch (e) {
+        // No connection: a customer payment is kept on this device and sent later. Its client reference stops a double entry.
+        if (_isCustomer && isNetworkError(e)) {
+          await ref.read(offlineQueueProvider.notifier).enqueue(kind: QueueKind.customerPayment, payload: payload, summary: widget.partyName, amount: amount);
+          if (mounted) {
+            Navigator.pop(context);
+            showToast(context, 'No connection. The payment of ${Fmt.money(amount)} is saved on this device and will be sent automatically.');
+          }
+          return;
+        }
+        rethrow;
+      }
       refreshAfterTransaction(ref);
       final method = accounts.firstWhere((a) => a.id == _accountId).name;
       if (mounted) {

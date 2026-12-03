@@ -7,6 +7,7 @@ import '../../core/data/providers.dart';
 import '../../core/models/app_user.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/format.dart';
+import '../../core/widgets/branch_switcher.dart';
 import '../../core/widgets/date_range_bar.dart';
 import '../../core/widgets/feedback.dart';
 import '../../core/widgets/layout.dart';
@@ -18,6 +19,9 @@ import '../inventory/inventory_data.dart';
 import '../sales/sales_data.dart';
 import '../transactions/payments_data.dart';
 import 'dashboard_data.dart';
+import '../notifications/notification_bell.dart';
+import '../../core/errors.dart';
+import '../../core/widgets/buttons.dart';
 
 class DashboardPage extends ConsumerStatefulWidget {
   const DashboardPage({super.key});
@@ -27,7 +31,8 @@ class DashboardPage extends ConsumerStatefulWidget {
 }
 
 class _DashboardPageState extends ConsumerState<DashboardPage> {
-  int _days = 7;
+  /// Set when the person changes the chart range on screen, so it feels instant while the choice is saved.
+  String? _range;
 
   String _greeting() {
     final h = DateTime.now().hour;
@@ -39,6 +44,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   Future<void> _refresh() async {
     ref.invalidate(dashboardSummaryProvider);
     ref.invalidate(salesTrendProvider);
+    ref.invalidate(monthlySalesProvider);
+    ref.invalidate(dashboardLayoutProvider);
     ref.invalidate(topProductsProvider);
     ref.invalidate(topCategoriesProvider);
     ref.invalidate(lowStockProvider);
@@ -48,17 +55,119 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     ref.invalidate(myShiftProvider);
   }
 
+  Future<void> _saveLayout(DashboardLayout l) async {
+    try {
+      await saveDashboardLayout(ref, l);
+      ref.invalidate(dashboardLayoutProvider);
+    } catch (e) {
+      if (mounted) showToast(context, friendlyError(e), error: true);
+    }
+  }
+
+  Future<void> _customize(DashboardLayout layout) async {
+    final result = await showAppSheet<DashboardLayout>(context, title: 'Arrange this screen', builder: (_) => _CustomizeSheet(layout: layout));
+    if (result != null) {
+      setState(() => _range = null);
+      await _saveLayout(result);
+    }
+  }
+
+  List<Widget> _sections(AppUser user, bool wide, AsyncValue<DashboardSummary> summary, DashboardLayout layout, String range) {
+    final days = switch (range) {
+      'month' => 30,
+      'year' => 365,
+      _ => 7,
+    };
+    Widget? section(String key) {
+      switch (key) {
+        case 'summary':
+          return AsyncBody<DashboardSummary>(
+            value: summary,
+            onRetry: () => ref.invalidate(dashboardSummaryProvider),
+            loading: const _CardsSkeleton(),
+            builder: (s) => _SummaryGrid(summary: s, user: user),
+          );
+        case 'cash':
+          return user.can(Perm.installmentsView) || user.can(Perm.cashView) ? _Phase2Cards(user: user) : null;
+        case 'trend':
+          if (!user.can(Perm.dashboardView)) return null;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionHeader(
+                'Sales trend',
+                trailing: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  segments: const [ButtonSegment(value: 'week', label: Text('Week')), ButtonSegment(value: 'month', label: Text('Month')), ButtonSegment(value: 'year', label: Text('Year'))],
+                  selected: {range},
+                  onSelectionChanged: (v) {
+                    setState(() => _range = v.first);
+                    _saveLayout(layout.copyWith(range: v.first));
+                  },
+                ),
+              ),
+              _TrendChart(range: range),
+            ],
+          );
+        case 'top':
+          if (!user.can(Perm.dashboardView)) return null;
+          return wide
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _TopList(title: 'Top products', days: days, categories: false)),
+                    const SizedBox(width: 16),
+                    Expanded(child: _TopList(title: 'Top categories', days: days, categories: true)),
+                  ],
+                )
+              : Column(children: [_TopList(title: 'Top products', days: days, categories: false), const SizedBox(height: 16), _TopList(title: 'Top categories', days: days, categories: true)]);
+        case 'stock_sales':
+          if (!user.can(Perm.dashboardView) || !(user.can(Perm.inventoryView) || user.can(Perm.salesView))) return null;
+          return wide
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (user.can(Perm.inventoryView)) Expanded(child: _LowStock()),
+                    if (user.can(Perm.inventoryView) && user.can(Perm.salesView)) const SizedBox(width: 16),
+                    if (user.can(Perm.salesView)) Expanded(child: _RecentSales()),
+                  ],
+                )
+              : Column(children: [
+                  if (user.can(Perm.inventoryView)) _LowStock(),
+                  if (user.can(Perm.inventoryView) && user.can(Perm.salesView)) const SizedBox(height: 16),
+                  if (user.can(Perm.salesView)) _RecentSales(),
+                ]);
+        case 'collections':
+          return user.can(Perm.dashboardView) && user.can(Perm.customersView) ? _RecentPayments() : null;
+      }
+      return null;
+    }
+
+    return [
+      for (final key in layout.order)
+        if (!layout.hidden.contains(key)) ...[
+          if (section(key) case final w?) w,
+        ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final user = ref.watch(currentUserProvider);
     final summary = ref.watch(dashboardSummaryProvider);
     final wide = Breakpoints.isWide(context);
+    final layout = ref.watch(dashboardLayoutProvider).valueOrNull ?? DashboardLayout.standard;
+    final range = _range ?? layout.range;
 
     return Scaffold(
       appBar: AppBar(
         title: Text('Home', style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
         actions: [
+          if (!wide) const Flexible(child: BranchSwitcher()),
+          if (!wide) const NotificationBell(),
+          IconButton(icon: const Icon(Icons.dashboard_customize_outlined), tooltip: 'Arrange this screen', onPressed: () => _customize(layout)),
           IconButton(icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh', onPressed: _refresh),
           const SizedBox(width: 8),
         ],
@@ -76,58 +185,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               const SizedBox(height: 18),
               _QuickActions(user: user),
               const SizedBox(height: 18),
-              AsyncBody<DashboardSummary>(
-                value: summary,
-                onRetry: () => ref.invalidate(dashboardSummaryProvider),
-                loading: const _CardsSkeleton(),
-                builder: (s) => _SummaryGrid(summary: s, user: user),
-              ),
-              if (user.can(Perm.installmentsView) || user.can(Perm.cashView)) ...[
-                const SizedBox(height: 22),
-                _Phase2Cards(user: user),
-              ],
-              const SizedBox(height: 22),
-              if (user.can(Perm.dashboardView)) ...[
-                SectionHeader('Sales trend', trailing: SegmentedButton<int>(
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                  segments: const [ButtonSegment(value: 7, label: Text('7 days')), ButtonSegment(value: 30, label: Text('30 days'))],
-                  selected: {_days},
-                  onSelectionChanged: (v) => setState(() => _days = v.first),
-                )),
-                _TrendChart(days: _days),
-                const SizedBox(height: 22),
-                if (wide)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: _TopList(title: 'Top products', days: _days, categories: false)),
-                      const SizedBox(width: 16),
-                      Expanded(child: _TopList(title: 'Top categories', days: _days, categories: true)),
-                    ],
-                  )
-                else ...[
-                  _TopList(title: 'Top products', days: _days, categories: false),
-                  const SizedBox(height: 16),
-                  _TopList(title: 'Top categories', days: _days, categories: true),
-                ],
-                const SizedBox(height: 22),
-                if (wide)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (user.can(Perm.inventoryView)) Expanded(child: _LowStock()),
-                      if (user.can(Perm.inventoryView) && user.can(Perm.salesView)) const SizedBox(width: 16),
-                      if (user.can(Perm.salesView)) Expanded(child: _RecentSales()),
-                    ],
-                  )
-                else ...[
-                  if (user.can(Perm.inventoryView)) _LowStock(),
-                  if (user.can(Perm.inventoryView)) const SizedBox(height: 16),
-                  if (user.can(Perm.salesView)) _RecentSales(),
-                ],
-                if (user.can(Perm.customersView)) ...[const SizedBox(height: 16), _RecentPayments()],
-              ],
+              for (final w in _sections(user, wide, summary, layout, range)) ...[w, const SizedBox(height: 22)],
             ],
           ),
         ),
@@ -264,14 +322,18 @@ class _SummaryGrid extends StatelessWidget {
 }
 
 class _TrendChart extends ConsumerWidget {
-  const _TrendChart({required this.days});
+  const _TrendChart({required this.range});
 
-  final int days;
+  /// week, month or year. The year view plots twelve months.
+  final String range;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final value = ref.watch(salesTrendProvider(days));
+    final yearly = range == 'year';
+    final days = range == 'month' ? 30 : 7;
+    final value = yearly ? ref.watch(monthlySalesProvider) : ref.watch(salesTrendProvider(days));
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return AppCard(
       padding: const EdgeInsets.fromLTRB(8, 20, 20, 12),
       child: SizedBox(
@@ -313,14 +375,14 @@ class _TrendChart extends ConsumerWidget {
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 28,
-                      interval: days == 7 ? 1 : 5,
+                      interval: yearly || days == 7 ? 1 : 5,
                       getTitlesWidget: (v, meta) {
                         final i = v.toInt();
                         if (i < 0 || i >= points.length) return const SizedBox.shrink();
                         final d = points[i].day;
                         return Padding(
                           padding: const EdgeInsets.only(top: 8),
-                          child: Text(days == 7 ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.weekday - 1] : '${d.day}/${d.month}',
+                          child: Text(yearly ? months[d.month - 1] : (days == 7 ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.weekday - 1] : '${d.day}/${d.month}'),
                               style: TextStyle(color: c.textMuted, fontSize: 10, fontWeight: FontWeight.w600)),
                         );
                       },
@@ -332,7 +394,7 @@ class _TrendChart extends ConsumerWidget {
                     getTooltipColor: (_) => c.sidebar,
                     getTooltipItems: (spots) => [
                       for (final s in spots)
-                        LineTooltipItem('${Fmt.date(points[s.x.toInt()].day)}\n', const TextStyle(color: Colors.white70, fontSize: 11), children: [
+                        LineTooltipItem('${yearly ? '${months[points[s.x.toInt()].day.month - 1]} ${points[s.x.toInt()].day.year}' : Fmt.date(points[s.x.toInt()].day)}\n', const TextStyle(color: Colors.white70, fontSize: 11), children: [
                           TextSpan(text: Fmt.money(s.y), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
                         ]),
                     ],
@@ -345,7 +407,7 @@ class _TrendChart extends ConsumerWidget {
                     curveSmoothness: 0.25,
                     color: c.primary,
                     barWidth: 3.2,
-                    dotData: FlDotData(show: days == 7),
+                    dotData: FlDotData(show: yearly || days == 7),
                     belowBarData: BarAreaData(show: true, color: c.primary.withValues(alpha: 0.10)),
                   ),
                 ],
@@ -548,6 +610,73 @@ class _RecentPayments extends ConsumerWidget {
               );
             },
           ),
+        ),
+      ],
+    );
+  }
+}
+
+
+/// Reorder and hide the sections of the home screen.
+class _CustomizeSheet extends StatefulWidget {
+  const _CustomizeSheet({required this.layout});
+
+  final DashboardLayout layout;
+
+  @override
+  State<_CustomizeSheet> createState() => _CustomizeSheetState();
+}
+
+class _CustomizeSheetState extends State<_CustomizeSheet> {
+  late List<String> _order = [...widget.layout.order];
+  late Set<String> _hidden = {...widget.layout.hidden};
+
+  DashboardSection _section(String key) => DashboardSection.all.firstWhere((s) => s.key == key);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Drag to reorder. Switch a section off to hide it. This is saved for you only.', style: context.text.bodySmall?.copyWith(color: c.textMuted)),
+        const SizedBox(height: 10),
+        ReorderableListView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          onReorder: (from, to) => setState(() {
+            if (to > from) to -= 1;
+            _order.insert(to, _order.removeAt(from));
+          }),
+          children: [
+            for (final key in _order)
+              Container(
+                key: ValueKey(key),
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(color: c.surfaceMuted, borderRadius: BorderRadius.circular(14)),
+                child: SwitchListTile(
+                  value: !_hidden.contains(key),
+                  onChanged: (on) => setState(() => on ? _hidden.remove(key) : _hidden.add(key)),
+                  title: Text(_section(key).label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(_section(key).description, style: context.text.bodySmall?.copyWith(color: c.textMuted)),
+                  secondary: const Icon(Icons.drag_indicator_rounded),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton('Reset', icon: Icons.restart_alt_rounded, kind: ButtonKind.secondary, onPressed: () => setState(() {
+                    _order = [for (final s in DashboardSection.all) s.key];
+                    _hidden = {};
+                  })),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: AppButton('Save', icon: Icons.check_rounded, onPressed: () => Navigator.pop(context, widget.layout.copyWith(order: _order, hidden: _hidden)))),
+          ],
         ),
       ],
     );

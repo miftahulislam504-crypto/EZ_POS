@@ -67,7 +67,17 @@ class SaleItem {
     required this.tax,
     required this.total,
     required this.returnedQty,
+    this.bundleName,
+    this.bundleQty,
+    this.programDiscount = 0,
   });
+
+  /// Set when the line is an item of a bundle that was sold: the bundle's name and how many bundles were sold.
+  final String? bundleName;
+  final double? bundleQty;
+
+  /// The part of [discount] that came from offers, membership or a bundle price.
+  final double programDiscount;
 
   final String id;
   final String productId;
@@ -99,6 +109,9 @@ class SaleItem {
         tax: dbl(j['tax_amount']),
         total: dbl(j['line_total']),
         returnedQty: dbl(j['returned_quantity']),
+        bundleName: j['bundle_name'] as String?,
+        bundleQty: dblOrNull(j['bundle_qty']),
+        programDiscount: dbl(j['program_discount']),
       );
 }
 
@@ -134,7 +147,23 @@ class SaleDetail {
     this.voidReason,
     this.cashierName,
     this.customerAddress,
+    this.programDiscount = 0,
+    this.loyaltyDiscount = 0,
+    this.pointsEarned = 0,
+    this.pointsRedeemed = 0,
+    this.offers = const [],
   });
+
+  /// Offers, membership and bundle savings taken off the items (already inside the item discount).
+  final double programDiscount;
+
+  /// Loyalty points spent: the money value (inside the invoice discount) and the number of points.
+  final double loyaltyDiscount;
+  final int pointsEarned;
+  final int pointsRedeemed;
+
+  /// Names of the offers and coupons applied to the sale.
+  final List<String> offers;
 
   final SaleRow row;
   final List<SaleItem> items;
@@ -173,7 +202,7 @@ class SalesRepository {
   Future<SaleDetail> detail(String id) async {
     final j = await _client
         .from('sales')
-        .select('*, customers(name, phone, present_address), sale_items(*), sale_payments(*, payment_accounts(name)), sales_returns(id, return_no, return_date, total, refund_amount)')
+        .select('*, customers(name, phone, present_address), sale_items(*), sale_payments(*, payment_accounts(name)), sales_returns(id, return_no, return_date, total, refund_amount), promotion_applications(label, status)')
         .eq('id', id)
         .single();
     String? cashier;
@@ -214,6 +243,14 @@ class SalesRepository {
       voidReason: j['void_reason'] as String?,
       cashierName: cashier,
       customerAddress: (j['customers'] as Map?)?['present_address'] as String?,
+      programDiscount: dbl(j['program_discount']),
+      loyaltyDiscount: dbl(j['loyalty_discount']),
+      pointsEarned: intOf(j['loyalty_points_earned']),
+      pointsRedeemed: intOf(j['loyalty_points_redeemed']),
+      offers: [
+        for (final a in asRows(j['promotion_applications']))
+          if (a['status'] != 'reversed' && (a['label'] ?? '').toString().isNotEmpty) a['label'].toString(),
+      ],
     );
   }
 
@@ -222,7 +259,8 @@ class SalesRepository {
     return asMap(res);
   }
 
-  Future<void> voidSale(String id, String reason) => _client.rpc('void_sale', params: {'p_sale': id, 'p_reason': reason});
+  Future<void> voidSale(String id, String reason, {String? approvalId}) =>
+      _client.rpc('void_sale', params: {'p_sale': id, 'p_reason': reason, if (approvalId != null) 'p_approval': approvalId});
 
   Future<Map<String, dynamic>> createReturn(Map<String, dynamic> payload) async {
     final res = await _client.rpc('create_sales_return', params: {'p': payload});

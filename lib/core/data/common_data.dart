@@ -73,7 +73,8 @@ class PaymentAccount {
         accountNo: j['account_no'] as String?,
         balance: dbl(j['balance']),
         openingBalance: dbl(j['opening_balance']),
-        isActive: j['is_active'] != false,
+        // the gift card account is made by the software and cannot be used as an ordinary payment method
+        isActive: j['is_active'] != false && j['is_system'] != true,
       );
 }
 

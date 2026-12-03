@@ -24,6 +24,7 @@ import '../dashboard/dashboard_data.dart';
 import '../inventory/inventory_data.dart';
 import 'products_data.dart';
 import 'products_tab.dart';
+import '../../core/models/app_user.dart';
 
 class ProductFormPage extends ConsumerWidget {
   const ProductFormPage({super.key, this.productId});
@@ -37,7 +38,19 @@ class ProductFormPage extends ConsumerWidget {
     return product.when(
       data: (p) => p == null
           ? const Scaffold(body: EmptyState(icon: Icons.search_off_rounded, title: 'Product not found'))
-          : _ProductForm(product: p),
+          : p.productType == 'combo'
+              // a bundle has its own editor: saving it here would turn it into an ordinary product
+              ? Scaffold(
+                  appBar: AppBar(title: const Text('Bundle')),
+                  body: EmptyState(
+                    icon: Icons.inventory_2_outlined,
+                    title: 'This is a bundle',
+                    message: 'Bundles are edited with their items.',
+                    actionLabel: 'Open bundle',
+                    onAction: () => context.replace('/bundles/${p.id}'),
+                  ),
+                )
+              : _ProductForm(product: p),
       loading: () => Scaffold(appBar: AppBar(title: const Text('Edit product')), body: const ListSkeleton(rows: 5)),
       error: (e, _) => Scaffold(
         appBar: AppBar(title: const Text('Edit product')),
@@ -66,6 +79,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
   late final TextEditingController _selling;
   late final TextEditingController _wholesale;
   late final TextEditingController _minPrice;
+  late final TextEditingController _maxDiscount;
   late final TextEditingController _tax;
   late final TextEditingController _warranty;
   late final TextEditingController _description;
@@ -99,6 +113,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
     _selling = TextEditingController(text: numText(p?.sellingPrice));
     _wholesale = TextEditingController(text: numText(p?.wholesalePrice));
     _minPrice = TextEditingController(text: numText(p?.minSellingPrice));
+    _maxDiscount = TextEditingController(text: numText(p?.maxDiscountPercent));
     final defaultTax = p == null ? (ref.read(currentUserProvider).business.settings['default_tax_rate'] as num?)?.toDouble() : null;
     _tax = TextEditingController(text: p != null ? numText(p.taxRate) : numText(defaultTax));
     _warranty = TextEditingController(text: p?.warrantyMonths?.toString() ?? '');
@@ -116,7 +131,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _sku, _barcode, _model, _purchase, _selling, _wholesale, _minPrice, _tax, _warranty, _description, _lowStock, _openingStock]) {
+    for (final c in [_name, _sku, _barcode, _model, _purchase, _selling, _wholesale, _minPrice, _maxDiscount, _tax, _warranty, _description, _lowStock, _openingStock]) {
       c.dispose();
     }
     super.dispose();
@@ -207,6 +222,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
         'selling_price': selling,
         'wholesale_price': _wholesale.text.trim().isEmpty ? null : Fmt.parse(_wholesale.text),
         'min_selling_price': _minPrice.text.trim().isEmpty ? null : minPrice,
+        'max_discount_percent': _maxDiscount.text.trim().isEmpty ? null : Fmt.parse(_maxDiscount.text),
         'tax_rate': Fmt.parse(_tax.text),
         'warranty_months': _warranty.text.trim().isEmpty ? null : int.tryParse(_warranty.text.trim()),
         'description': nonEmpty(_description.text),
@@ -219,7 +235,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
 
       final opening = Fmt.parse(_openingStock.text);
       if (!_isEdit && _trackStock && _tracking == 'none' && opening > 0) {
-        await ref.read(inventoryRepoProvider).adjust(productId: id, kind: 'opening', quantity: opening, note: 'Opening stock');
+        await ref.read(inventoryRepoProvider).adjust(productId: id, kind: 'opening', quantity: opening, note: 'Opening stock', branchId: ref.read(currentUserProvider).branchId);
       }
 
       ref.invalidate(productsProvider);
@@ -358,6 +374,24 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
             MoneyField(controller: _wholesale, label: 'Wholesale price', validator: Validators.nonNegative('Wholesale price')),
             MoneyField(controller: _minPrice, label: 'Minimum selling price', validator: Validators.nonNegative('Minimum price')),
           ]),
+          AppTextField(
+            controller: _maxDiscount,
+            label: 'Discount limit (%)',
+            hint: 'Business limit applies',
+            helper: 'A bigger discount on this product needs a manager to approve it.',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,3}\.?\d{0,2}'))],
+            validator: (v) => Fmt.parse(v) > 100 ? 'Limit cannot exceed 100%' : null,
+          ),
+          if (widget.productId != null && ref.watch(currentUserProvider).can(Perm.pricingManage))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => context.push('/products/${widget.productId}/prices'),
+                icon: const Icon(Icons.sell_outlined, size: 18),
+                label: const Text('Branch and promotional prices'),
+              ),
+            ),
           FieldRow([
             AppTextField(
               controller: _tax,

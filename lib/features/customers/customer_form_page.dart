@@ -11,6 +11,7 @@ import '../../core/utils/validators.dart';
 import '../../core/widgets/feedback.dart';
 import '../../core/widgets/inputs.dart';
 import '../../core/widgets/layout.dart';
+import '../crm/crm_data.dart';
 import 'customers_data.dart';
 
 class CustomerFormPage extends ConsumerWidget {
@@ -54,6 +55,7 @@ class _CustomerFormState extends ConsumerState<_CustomerForm> {
   late final _emergencyName = TextEditingController(text: widget.customer?.emergencyName ?? '');
   late final _emergencyPhone = TextEditingController(text: widget.customer?.emergencyPhone ?? '');
   late bool _reminders = widget.customer?.remindersEnabled ?? true;
+  late bool _optIn = widget.customer?.marketingOptIn ?? false;
   final _opening = TextEditingController();
   late String _group = widget.customer?.group ?? 'regular';
   late DateTime? _birth = widget.customer?.birthDate;
@@ -95,9 +97,10 @@ class _CustomerFormState extends ConsumerState<_CustomerForm> {
           'customer_group': _group,
           'notes': nonEmpty(_notes.text),
         });
+        if (_optIn != widget.customer!.marketingOptIn) await ref.read(crmRepoProvider).setMarketingOptIn(widget.customer!.id, _optIn);
       } else {
         final opening = Fmt.parse(_opening.text);
-        await repo.create({
+        final newId = await repo.create({
           'name': _name.text.trim(),
           'phone': _phone.text.trim(),
           'alt_phone': _alt.text.trim(),
@@ -115,6 +118,7 @@ class _CustomerFormState extends ConsumerState<_CustomerForm> {
           'notes': _notes.text.trim(),
           'opening_balance': _openingIsAdvance ? -opening : opening,
         });
+        if (_optIn) await ref.read(crmRepoProvider).setMarketingOptIn(newId, true);
       }
       refreshAfterTransaction(ref);
       if (mounted) {
@@ -189,6 +193,13 @@ class _CustomerFormState extends ConsumerState<_CustomerForm> {
             subtitle: const Text('Turn off for customers who should not receive due date or overdue reminders.'),
             value: _reminders,
             onChanged: (v) => setState(() => _reminders = v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Agrees to marketing messages', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Offers and campaigns go only to customers who agreed. Reminders about their own purchases are a separate setting.'),
+            value: _optIn,
+            onChanged: (v) => setState(() => _optIn = v),
           ),
           Text(_isEdit ? 'NID copies and agreements are added from the customer profile (Documents).' : 'After saving, open the customer profile to attach NID copies and other documents.', style: TextStyle(color: c.textMuted)),
         ]),

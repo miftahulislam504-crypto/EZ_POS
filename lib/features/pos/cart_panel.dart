@@ -13,9 +13,13 @@ import '../../core/widgets/surfaces.dart';
 import '../customers/party_widgets.dart';
 import '../inventory/serial_widgets.dart';
 import '../products/products_tab.dart';
+import '../products/products_data.dart';
+import 'bundle_picker.dart';
 import 'checkout_sheet.dart';
 import 'customer_picker.dart';
+import 'offers_panel.dart';
 import 'pos_controller.dart';
+import 'program_preview.dart';
 
 class CartPanel extends ConsumerWidget {
   const CartPanel({super.key, this.onClose});
@@ -28,6 +32,9 @@ class CartPanel extends ConsumerWidget {
     final cart = ref.watch(cartProvider);
     final user = ref.watch(currentUserProvider);
     final totals = cart.totals;
+    final pricing = ref.watch(cartPricingProvider);
+    final preview = pricing.preview;
+    final groups = preview?.groupsFor(cart);
     final notifier = ref.read(cartProvider.notifier);
 
     Future<void> pickCustomer() async {
@@ -105,9 +112,15 @@ class CartPanel extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                     itemCount: cart.lines.length,
                     separatorBuilder: (_, __) => Divider(color: c.border, height: 20),
-                    itemBuilder: (_, i) => _LineTile(line: cart.lines[i], lineNetC: totals.lineNetC[i], canDiscount: user.can(Perm.salesDiscount)),
+                    itemBuilder: (_, i) => _LineTile(
+                      line: cart.lines[i],
+                      lineNetC: totals.lineNetC[i],
+                      canDiscount: user.can(Perm.salesDiscount),
+                      group: (groups != null && i < groups.length && groups[i].isNotEmpty) ? groups[i] : null,
+                    ),
                   ),
           ),
+          const OffersBlock(),
           Container(
             decoration: BoxDecoration(color: c.surface, border: Border(top: BorderSide(color: c.border))),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
@@ -116,9 +129,15 @@ class CartPanel extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  InfoRow('Subtotal (${Fmt.qty(cart.quantity)} items)', Fmt.money(totals.gross), padding: const EdgeInsets.symmetric(vertical: 3)),
-                  if (totals.itemDiscountC > 0)
-                    InfoRow('Item discounts', '- ${Fmt.money(totals.itemDiscount)}', valueColor: c.success, padding: const EdgeInsets.symmetric(vertical: 3)),
+                  InfoRow('Subtotal (${Fmt.qty(cart.quantity)} items)', Fmt.money(preview?.subtotal ?? totals.gross), padding: const EdgeInsets.symmetric(vertical: 3)),
+                  if ((preview?.manualDiscount ?? totals.itemDiscount) > 0.004)
+                    InfoRow('Item discounts', '- ${Fmt.money(preview?.manualDiscount ?? totals.itemDiscount)}', valueColor: c.success, padding: const EdgeInsets.symmetric(vertical: 3)),
+                  if (preview != null)
+                    for (final o in preview.offers)
+                      InfoRow(o.label, '- ${Fmt.money(o.amount)}', valueColor: c.success, padding: const EdgeInsets.symmetric(vertical: 3)),
+                  if (preview?.membership != null)
+                    InfoRow('${preview!.membership!.name} member (${Fmt.qty(preview.membership!.percent)}%)', '- ${Fmt.money(preview.membership!.amount)}',
+                        valueColor: c.success, padding: const EdgeInsets.symmetric(vertical: 3)),
                   if (user.can(Perm.salesDiscount) && !cart.isEmpty)
                     InkWell(
                       onTap: () => _editInvoiceDiscount(context, ref, cart.invoiceDiscount, totals),
@@ -129,14 +148,16 @@ class CartPanel extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(vertical: 3),
                       ),
                     ),
-                  if (totals.taxC > 0) InfoRow('VAT / tax', Fmt.money(totals.tax), padding: const EdgeInsets.symmetric(vertical: 3)),
+                  if ((preview?.loyaltyDiscount ?? 0) > 0.004)
+                    InfoRow('Points used (${preview!.loyaltyPoints})', '- ${Fmt.money(preview.loyaltyDiscount)}', valueColor: c.success, padding: const EdgeInsets.symmetric(vertical: 3)),
+                  if (pricing.tax > 0.004) InfoRow('VAT / tax', Fmt.money(pricing.tax), padding: const EdgeInsets.symmetric(vertical: 3)),
                   const SizedBox(height: 6),
                   Row(
                     children: [
                       Text('Total', style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                       const Spacer(),
                       TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: totals.total),
+                        tween: Tween(begin: 0, end: pricing.total),
                         duration: const Duration(milliseconds: 350),
                         curve: Curves.easeOutCubic,
                         builder: (_, v, __) => Text(Fmt.money(v), style: context.text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.5)),
@@ -154,9 +175,10 @@ class CartPanel extends ConsumerWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: AppButton(
-                          cart.isEmpty ? 'Charge' : 'Charge ${Fmt.money(totals.total)}',
+                          cart.isEmpty ? 'Charge' : 'Charge ${Fmt.money(pricing.total)}',
                           icon: Icons.arrow_forward_rounded,
-                          onPressed: cart.isEmpty ? null : () => showCheckout(context, ref),
+                          // a refused coupon or unusable points stop the sale on the server, so stop it here with the reason shown above
+                          onPressed: cart.isEmpty || (preview?.blocked ?? false) || pricing.loading ? null : () => showCheckout(context, ref),
                         ),
                       ),
                     ],
@@ -214,11 +236,14 @@ class CartPanel extends ConsumerWidget {
 }
 
 class _LineTile extends ConsumerWidget {
-  const _LineTile({required this.line, required this.lineNetC, required this.canDiscount});
+  const _LineTile({required this.line, required this.lineNetC, required this.canDiscount, this.group});
 
   final CartLine line;
   final int lineNetC;
   final bool canDiscount;
+
+  /// What the database will record for this line (a bundle has one entry per item). Null until it has been priced.
+  final List<PreviewLine>? group;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -226,14 +251,29 @@ class _LineTile extends ConsumerWidget {
     final n = ref.read(cartProvider.notifier);
     final p = line.product;
 
-    void tryQty(double q) {
+    // The price the customer will pay for one unit, after a price list, and what offers take off this line.
+    final g = group;
+    final single = (g != null && g.length == 1) ? g.first : null;
+    final shownPrice = single?.unitPrice ?? line.price;
+    final offerOff = g == null ? 0.0 : g.fold<double>(0, (s, l) => s + l.programDiscount - l.bundleSaving);
+    final lineAmount = g == null ? Cents.toDouble(lineNetC) : g.fold<double>(0, (s, l) => s + l.amount + l.bundleSaving);
+    final listName = single?.listName;
+    final bundleSerials = p.isBundle && line.componentSerials.isNotEmpty;
+
+    Future<void> tryQty(double q) async {
+      if (bundleSerials && q > 0) {
+        // the numbers have to match the new quantity, so they are chosen again
+        final picked = await pickBundleSerials(context, ref, p, q, existing: line.componentSerials);
+        if (picked != null) n.setBundle(p, q, picked);
+        return;
+      }
       final err = n.setQty(p.id, q);
-      if (err != null) showToast(context, err, error: true);
+      if (err != null && context.mounted) showToast(context, err, error: true);
     }
 
     return InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: () => _editLine(context, ref, line, canDiscount),
+      onTap: () => _editLine(context, ref, line, canDiscount, shownPrice),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -246,9 +286,22 @@ class _LineTile extends ConsumerWidget {
                 Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
                 Text(
-                  '${Fmt.money(line.price)}${p.unitName == null ? '' : ' / ${p.unitName}'}${line.discount > 0 ? '   - ${Fmt.money(line.discount)}' : ''}',
+                  '${Fmt.money(p.isBundle && g != null ? g.fold<double>(0, (s, l) => s + l.gross) / (line.qty <= 0 ? 1 : line.qty) : shownPrice)}${p.unitName == null ? '' : ' / ${p.unitName}'}${line.discount > 0 ? '   - ${Fmt.money(line.discount)}' : ''}',
                   style: context.text.bodySmall?.copyWith(color: line.discount > 0 ? c.success : c.textMuted, fontWeight: FontWeight.w600),
                 ),
+                if (p.isBundle || listName != null || offerOff > 0.004)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 3,
+                      children: [
+                        if (p.isBundle) const StatusPill('Bundle', tone: Tone.brand, dense: true),
+                        if (listName != null) StatusPill(listName, tone: Tone.info, dense: true),
+                        if (offerOff > 0.004) StatusPill('Offer - ${Fmt.money(offerOff)}', tone: Tone.success, dense: true),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 6),
                 if (p.usesSerials)
                   InkWell(
@@ -282,12 +335,34 @@ class _LineTile extends ConsumerWidget {
                       ),
                     ),
                   )
-                else
+                else ...[
+                if (bundleSerials)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () async {
+                      final picked = await pickBundleSerials(context, ref, p, line.qty, existing: line.componentSerials);
+                      if (picked != null) n.setComponentSerials(p.id, picked);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.qr_code_2_rounded, size: 16, color: c.primary),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${line.componentSerials.values.fold<int>(0, (s, l) => s + l.length)} unit(s) chosen',
+                            style: context.text.bodySmall?.copyWith(color: c.primary, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 Row(
                   children: [
                     _StepButton(icon: Icons.remove_rounded, onTap: () => tryQty(line.qty - 1)),
                     GestureDetector(
-                      onTap: () => _editLine(context, ref, line, canDiscount),
+                      onTap: () => _editLine(context, ref, line, canDiscount, shownPrice),
                       child: Container(
                         constraints: const BoxConstraints(minWidth: 44),
                         alignment: Alignment.center,
@@ -298,6 +373,7 @@ class _LineTile extends ConsumerWidget {
                     _StepButton(icon: Icons.add_rounded, onTap: () => tryQty(line.qty + 1)),
                   ],
                 ),
+                ],
               ],
             ),
           ),
@@ -305,7 +381,7 @@ class _LineTile extends ConsumerWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              MoneyText(Cents.toDouble(lineNetC), style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+              MoneyText(lineAmount, style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
               IconButton(
                 visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.close_rounded, size: 18, color: c.textMuted),
@@ -336,9 +412,9 @@ class _StepButton extends StatelessWidget {
   }
 }
 
-Future<void> _editLine(BuildContext context, WidgetRef ref, CartLine line, bool canDiscount) async {
+Future<void> _editLine(BuildContext context, WidgetRef ref, CartLine line, bool canDiscount, double shownPrice) async {
   final qty = TextEditingController(text: Fmt.qty(line.qty));
-  final price = TextEditingController(text: line.price.toStringAsFixed(2));
+  final price = TextEditingController(text: shownPrice.toStringAsFixed(2));
   final discount = TextEditingController(text: line.discount > 0 ? line.discount.toStringAsFixed(2) : '');
   await showAppSheet<void>(
     context,
@@ -355,7 +431,7 @@ Future<void> _editLine(BuildContext context, WidgetRef ref, CartLine line, bool 
           ),
           const SizedBox(height: 14),
         ],
-        MoneyField(controller: price, label: 'Unit price', enabled: canDiscount),
+        MoneyField(controller: price, label: line.product.isBundle ? 'Bundle price' : 'Unit price', enabled: canDiscount && !line.product.isBundle),
         const SizedBox(height: 14),
         MoneyField(controller: discount, label: 'Line discount (amount)', enabled: canDiscount),
         if (!canDiscount)
@@ -364,17 +440,27 @@ Future<void> _editLine(BuildContext context, WidgetRef ref, CartLine line, bool 
             child: Text('You do not have permission to change prices or give discounts.', style: ctx.text.bodySmall?.copyWith(color: ctx.colors.textMuted)),
           ),
         const SizedBox(height: 20),
-        AppButton('Update item', expand: true, onPressed: () {
+        AppButton('Update item', expand: true, onPressed: () async {
           final n = ref.read(cartProvider.notifier);
           if (!line.product.usesSerials) {
-            final err = n.setQty(line.product.id, Fmt.parse(qty.text));
-            if (err != null) {
-              showToast(ctx, err, error: true);
-              return;
+            final newQty = Fmt.parse(qty.text);
+            if (line.product.isBundle && line.componentSerials.isNotEmpty && (newQty - line.qty).abs() > 0.0001 && newQty > 0) {
+              final picked = await pickBundleSerials(ctx, ref, line.product, newQty, existing: line.componentSerials);
+              if (picked == null) return;
+              n.setBundle(line.product, newQty, picked);
+            } else {
+              final err = n.setQty(line.product.id, newQty);
+              if (err != null) {
+                if (ctx.mounted) showToast(ctx, err, error: true);
+                return;
+              }
             }
           }
-          if (canDiscount) n.updateLine(line.product.id, price: Fmt.parse(price.text), discount: Fmt.parse(discount.text));
-          Navigator.pop(ctx);
+          if (canDiscount) {
+            n.updateLine(line.product.id,
+                price: line.product.isBundle ? null : Fmt.parse(price.text), discount: Fmt.parse(discount.text), shownPrice: shownPrice);
+          }
+          if (ctx.mounted) Navigator.pop(ctx);
         }),
       ],
     ),

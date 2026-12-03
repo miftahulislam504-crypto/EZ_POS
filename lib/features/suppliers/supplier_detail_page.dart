@@ -40,6 +40,7 @@ class SupplierDetailPage extends ConsumerWidget {
             maxWidth: 900,
             actions: [
               if (user.can(Perm.suppliersManage))
+                IconButton(icon: const Icon(Icons.menu_book_outlined), tooltip: 'Product catalogue', onPressed: () => context.push('/suppliers/${s.id}/catalog')),
                 IconButton(icon: const Icon(Icons.edit_outlined), tooltip: 'Edit', onPressed: () => context.push('/suppliers/${s.id}/edit')),
             ],
             bottom: const TabBar(isScrollable: true, tabs: [Tab(text: 'Ledger'), Tab(text: 'Unpaid bills'), Tab(text: 'Details')]),

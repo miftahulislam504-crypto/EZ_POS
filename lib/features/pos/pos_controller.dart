@@ -8,9 +8,18 @@ import '../../core/utils/format.dart';
 import '../../core/utils/json.dart';
 import '../customers/customers_data.dart';
 import '../products/products_data.dart';
+import '../pricing/pricing_data.dart';
 
 class CartLine {
-  const CartLine({required this.product, required this.qty, required this.price, this.discount = 0, this.serials = const []});
+  const CartLine({
+    required this.product,
+    required this.qty,
+    required this.price,
+    this.discount = 0,
+    this.serials = const [],
+    this.manualPrice = false,
+    this.componentSerials = const {},
+  });
 
   final Product product;
   final double qty;
@@ -20,19 +29,43 @@ class CartLine {
   /// Serial/IMEI numbers chosen for this line (serial and IMEI products only). One per unit.
   final List<String> serials;
 
-  CartLine copyWith({double? qty, double? price, double? discount, List<String>? serials}) => CartLine(
-      product: product,
-      qty: qty ?? this.qty,
-      price: price ?? this.price,
-      discount: discount ?? this.discount,
-      serials: serials ?? this.serials);
+  /// True when the cashier typed this price. Only then is a price list price left alone.
+  final bool manualPrice;
+
+  /// Bundles only: the numbers chosen for each serial or IMEI item inside the bundle, keyed by the item's product id.
+  final Map<String, List<String>> componentSerials;
+
+  CartLine copyWith({
+    double? qty,
+    double? price,
+    double? discount,
+    List<String>? serials,
+    bool? manualPrice,
+    Map<String, List<String>>? componentSerials,
+  }) =>
+      CartLine(
+          product: product,
+          qty: qty ?? this.qty,
+          price: price ?? this.price,
+          discount: discount ?? this.discount,
+          serials: serials ?? this.serials,
+          manualPrice: manualPrice ?? this.manualPrice,
+          componentSerials: componentSerials ?? this.componentSerials);
 
   // Everything below is integer cents and matches create_sale() in the database exactly.
   int get grossC => ((qty * 1000).round() * Cents.of(price) + 500) ~/ 1000;
   int get discountC => Cents.of(discount).clamp(0, grossC).toInt();
   int get net1C => grossC - discountC;
 
-  Map<String, dynamic> toJson() => {'product': product.toCache(), 'qty': qty, 'price': price, 'discount': discount, 'serials': serials};
+  Map<String, dynamic> toJson() => {
+        'product': product.toCache(),
+        'qty': qty,
+        'price': price,
+        'discount': discount,
+        'serials': serials,
+        'manual_price': manualPrice,
+        'component_serials': componentSerials,
+      };
 
   factory CartLine.fromJson(Map<String, dynamic> j) => CartLine(
         product: Product.fromCache(asMap(j['product'])),
@@ -40,6 +73,10 @@ class CartLine {
         price: dbl(j['price']),
         discount: dbl(j['discount']),
         serials: [for (final s in (j['serials'] as List? ?? const [])) s.toString()],
+        manualPrice: j['manual_price'] == true,
+        componentSerials: {
+          for (final e in asMap(j['component_serials'] ?? const {}).entries) e.key: [for (final s in (e.value as List? ?? const [])) s.toString()],
+        },
       );
 }
 
@@ -71,23 +108,47 @@ class CartTotals {
 }
 
 class CartState {
-  const CartState({this.lines = const [], this.invoiceDiscount = 0, this.customer, this.note = ''});
+  const CartState({
+    this.lines = const [],
+    this.invoiceDiscount = 0,
+    this.customer,
+    this.note = '',
+    this.couponCodes = const [],
+    this.redeemPoints = 0,
+  });
 
   final List<CartLine> lines;
   final double invoiceDiscount;
   final Customer? customer;
   final String note;
 
+  /// Coupon codes the cashier typed. The database decides which of them apply.
+  final List<String> couponCodes;
+
+  /// Loyalty points the customer spends on this bill. Needs a customer.
+  final int redeemPoints;
+
   bool get isEmpty => lines.isEmpty;
   int get itemCount => lines.length;
   double get quantity => lines.fold(0, (s, l) => s + l.qty);
 
-  CartState copyWith({List<CartLine>? lines, double? invoiceDiscount, Customer? customer, bool clearCustomer = false, String? note}) =>
+  CartState copyWith({
+    List<CartLine>? lines,
+    double? invoiceDiscount,
+    Customer? customer,
+    bool clearCustomer = false,
+    String? note,
+    List<String>? couponCodes,
+    int? redeemPoints,
+  }) =>
       CartState(
         lines: lines ?? this.lines,
         invoiceDiscount: invoiceDiscount ?? this.invoiceDiscount,
         customer: clearCustomer ? null : (customer ?? this.customer),
         note: note ?? this.note,
+        couponCodes: couponCodes ?? this.couponCodes,
+        // points belong to one customer, so they go when the customer goes
+        redeemPoints: clearCustomer ? 0 : (redeemPoints ?? this.redeemPoints),
       );
 
   CartTotals get totals {
@@ -118,19 +179,30 @@ class CartState {
     );
   }
 
-  Map<String, dynamic> toPayload({required List<Map<String, dynamic>> payments, required String clientRef}) => {
+  /// [listPrices] are the price list prices the database worked out for this cart (product id to price). A line the
+  /// cashier priced by hand keeps its own price. Without them (offline) the shown prices are sent and the database
+  /// applies its price lists when the sale arrives.
+  Map<String, dynamic> toPayload({
+    required List<Map<String, dynamic>> payments,
+    required String clientRef,
+    Map<String, double> listPrices = const {},
+  }) =>
+      {
         'customer_id': customer?.id,
         'note': note.trim().isEmpty ? null : note.trim(),
         'invoice_discount': invoiceDiscount,
         'client_ref': clientRef,
+        if (couponCodes.isNotEmpty) 'coupon_codes': couponCodes,
+        if (customer != null && redeemPoints > 0) 'redeem_points': redeemPoints,
         'items': [
           for (final l in lines)
             {
               'product_id': l.product.id,
               'quantity': l.qty,
-              'unit_price': l.price,
+              'unit_price': (!l.manualPrice && listPrices.containsKey(l.product.id)) ? listPrices[l.product.id] : l.price,
               'discount': l.discount,
               if (l.product.usesSerials) 'serials': l.serials,
+              if (l.product.isBundle && l.componentSerials.isNotEmpty) 'component_serials': l.componentSerials,
             }
         ],
         'payments': payments,
@@ -144,9 +216,16 @@ class CartNotifier extends Notifier<CartState> {
     return const CartState();
   }
 
+  // A branch price or a running promotion replaces the list price at the working branch.
+  PriceOverride? _override(Product p) => ref.read(effectivePricesProvider).valueOrNull?[p.id];
+
+  double _listPrice(Product p) => _override(p)?.sellingPrice ?? p.sellingPrice;
+
+  double? _wholesaleOf(Product p) => _override(p)?.wholesalePrice ?? p.wholesalePrice;
+
   double _priceFor(Product p) {
-    final wholesale = state.customer?.group == 'wholesale' && p.wholesalePrice != null;
-    return wholesale ? p.wholesalePrice! : p.sellingPrice;
+    final wholesale = state.customer?.group == 'wholesale' && _wholesaleOf(p) != null;
+    return wholesale ? _wholesaleOf(p)! : _listPrice(p);
   }
 
   /// Adds one unit (or [qty]). Returns a message when the item cannot be added, otherwise null.
@@ -192,6 +271,10 @@ class CartNotifier extends Notifier<CartState> {
       return null;
     }
     final line = state.lines[idx];
+    if (line.product.isBundle) {
+      if (qty != qty.truncateToDouble()) return 'Bundles are sold in whole numbers.';
+      if (line.componentSerials.isNotEmpty) return 'Choose the serial numbers again for the new quantity.';
+    }
     final allowNegative = ref.read(appUserProvider).valueOrNull?.business.allowNegativeStock ?? false;
     if (line.product.trackStock && !allowNegative && qty > line.product.stock + 0.0001) {
       return 'Only ${Fmt.qty(line.product.stock)} of "${line.product.name}" in stock.';
@@ -202,12 +285,64 @@ class CartNotifier extends Notifier<CartState> {
     return null;
   }
 
-  void updateLine(String productId, {double? price, double? discount}) {
+  /// [price] is what the cashier saw in the price box. When it differs from [shownPrice] (what the line showed before
+  /// the edit) it counts as a price typed by hand.
+  void updateLine(String productId, {double? price, double? discount, double? shownPrice}) {
     final lines = [
-      for (final l in state.lines) l.product.id == productId ? l.copyWith(price: price, discount: discount) : l,
+      for (final l in state.lines)
+        if (l.product.id != productId)
+          l
+        else
+          l.copyWith(
+            price: price != null && (shownPrice == null || (price - shownPrice).abs() > 0.004) ? price : null,
+            discount: discount,
+            manualPrice: price != null && shownPrice != null && (price - shownPrice).abs() > 0.004 ? true : null,
+          ),
     ];
     state = state.copyWith(lines: lines);
   }
+
+  /// Sets the serial or IMEI numbers chosen for the items inside a bundle.
+  void setComponentSerials(String bundleId, Map<String, List<String>> serials) {
+    final lines = [
+      for (final l in state.lines) l.product.id == bundleId ? l.copyWith(componentSerials: serials) : l,
+    ];
+    state = state.copyWith(lines: lines);
+  }
+
+  /// Adds a bundle (or more of it) to the cart. Availability is checked by the caller against the items' stock.
+  void addBundle(Product p, {double qty = 1, Map<String, List<String>>? componentSerials}) {
+    final idx = state.lines.indexWhere((l) => l.product.id == p.id);
+    final lines = [...state.lines];
+    if (idx >= 0) {
+      lines[idx] = lines[idx].copyWith(qty: lines[idx].qty + qty, componentSerials: componentSerials ?? lines[idx].componentSerials);
+    } else {
+      lines.add(CartLine(product: p, qty: qty, price: p.sellingPrice, componentSerials: componentSerials ?? const {}));
+    }
+    state = state.copyWith(lines: lines);
+  }
+
+  /// Sets the number of a bundle together with the serial or IMEI numbers chosen for its items.
+  void setBundle(Product p, double qty, Map<String, List<String>> serials) {
+    final idx = state.lines.indexWhere((l) => l.product.id == p.id);
+    if (idx < 0) return;
+    final lines = [...state.lines];
+    lines[idx] = lines[idx].copyWith(qty: qty, componentSerials: serials);
+    state = state.copyWith(lines: lines);
+  }
+
+  /// Adds a coupon code. Returns a message when it cannot be added.
+  String? addCoupon(String raw) {
+    final code = raw.trim().toUpperCase();
+    if (code.isEmpty) return 'Enter a coupon code.';
+    if (state.couponCodes.contains(code)) return 'This coupon is already on the sale.';
+    state = state.copyWith(couponCodes: [...state.couponCodes, code]);
+    return null;
+  }
+
+  void removeCoupon(String code) => state = state.copyWith(couponCodes: [for (final c in state.couponCodes) if (c != code) c]);
+
+  void setRedeemPoints(int points) => state = state.copyWith(redeemPoints: points < 0 ? 0 : points);
 
   void remove(String productId) => state = state.copyWith(lines: [for (final l in state.lines) if (l.product.id != productId) l]);
 
@@ -221,11 +356,12 @@ class CartNotifier extends Notifier<CartState> {
     // Re-price lines for wholesale customers when a wholesale price exists.
     final lines = [
       for (final l in state.lines)
-        c.group == 'wholesale' && l.product.wholesalePrice != null && l.price == l.product.sellingPrice
-            ? l.copyWith(price: l.product.wholesalePrice)
+        c.group == 'wholesale' && _wholesaleOf(l.product) != null && l.price == _listPrice(l.product)
+            ? l.copyWith(price: _wholesaleOf(l.product))
             : l,
     ];
-    state = state.copyWith(customer: c, lines: lines);
+    // points belong to one customer: a different customer starts with none selected
+    state = state.copyWith(customer: c, lines: lines, redeemPoints: c.id == state.customer?.id ? null : 0);
   }
 
   void setNote(String v) => state = state.copyWith(note: v);
@@ -254,6 +390,8 @@ class HeldCart {
         'invoice_discount': cart.invoiceDiscount,
         'customer': cart.customer?.toCache(),
         'note': cart.note,
+        'coupon_codes': cart.couponCodes,
+        'redeem_points': cart.redeemPoints,
       };
 
   factory HeldCart.fromJson(Map<String, dynamic> j) => HeldCart(
@@ -265,6 +403,8 @@ class HeldCart {
           invoiceDiscount: dbl(j['invoice_discount']),
           customer: j['customer'] == null ? null : Customer.fromCache(asMap(j['customer'])),
           note: (j['note'] as String?) ?? '',
+          couponCodes: [for (final c in (j['coupon_codes'] as List? ?? const [])) c.toString()],
+          redeemPoints: intOf(j['redeem_points']),
         ),
       );
 }

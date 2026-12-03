@@ -73,7 +73,17 @@ class SettingsPage extends ConsumerWidget {
             tile(Icons.qr_code_2_rounded, 'SKU and barcode rules', 'Product code prefix, number length and barcode prefix', () => context.push('/settings/product-rules'), tone: Tone.info),
             tile(Icons.account_balance_wallet_outlined, 'Payment methods', 'Cash, bKash, Nagad, bank and card accounts', () => context.push('/settings/payment-methods')),
             tile(Icons.event_repeat_rounded, 'Installments', 'Defaults, reminders and agreement terms', () => context.push('/settings/installments'), tone: Tone.brand),
+            tile(Icons.verified_user_outlined, 'Approval rules', 'Which actions need a manager and above what amount', () => context.push('/settings/approvals'), tone: Tone.warning),
             tile(Icons.store_mall_directory_outlined, 'Branches and counters', 'Branches, warehouses and cash counters', () => context.push('/settings/branches'), tone: Tone.info),
+          ],
+          if (user.can(Perm.notificationsManage)) ...[
+            const SectionHeader('Notifications'),
+            tile(Icons.notifications_active_outlined, 'Alerts', 'Choose which alerts you receive and their limits', () => context.push('/settings/alerts'), tone: Tone.info),
+            tile(Icons.sms_outlined, 'Customer messages', 'SMS, WhatsApp and email, quiet hours and templates', () => context.push('/settings/messaging'), tone: Tone.brand),
+          ],
+          if (user.can(Perm.dataExport)) ...[
+            const SectionHeader('Data'),
+            tile(Icons.shield_outlined, 'Data and backup', 'Export, keeping period for old records, closing the business', () => context.push('/settings/data-policy'), tone: Tone.info),
           ],
           if (user.can(Perm.productsManage))
             tile(Icons.category_outlined, 'Catalog setup', 'Categories, brands and units', () => context.push('/settings/catalog'), tone: Tone.info),

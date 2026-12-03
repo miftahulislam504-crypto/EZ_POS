@@ -63,7 +63,54 @@ final appUserProvider = FutureProvider<AppUser?>((ref) async {
     branchId: (branch?['id'] as String?) ?? '',
     branchName: (branch?['name'] as String?) ?? 'Main Branch',
     permissions: permissions,
+    branchRestricted: member['branch_restricted'] == true && role != 'owner',
   );
+});
+
+/// The location the person has chosen to work in (null = their assigned one). Stored on this device.
+class ActiveBranchController extends Notifier<({String id, String name})?> {
+  static const _kId = 'active_branch_id';
+  static const _kName = 'active_branch_name';
+
+  @override
+  ({String id, String name})? build() {
+    final prefs = ref.read(sharedPrefsProvider);
+    final id = prefs.getString(_kId);
+    final name = prefs.getString(_kName);
+    return (id == null || name == null) ? null : (id: id, name: name);
+  }
+
+  Future<void> choose(String id, String name) async {
+    state = (id: id, name: name);
+    final prefs = ref.read(sharedPrefsProvider);
+    await prefs.setString(_kId, id);
+    await prefs.setString(_kName, name);
+  }
+
+  Future<void> reset() async {
+    state = null;
+    final prefs = ref.read(sharedPrefsProvider);
+    await prefs.remove(_kId);
+    await prefs.remove(_kName);
+  }
+}
+
+final activeBranchProvider = NotifierProvider<ActiveBranchController, ({String id, String name})?>(ActiveBranchController.new);
+
+/// Active locations of the business (branches and warehouses) for the switcher and pickers.
+final locationsProvider = FutureProvider.autoDispose<List<({String id, String name, String kind, bool allowSales})>>((ref) async {
+  final user = ref.watch(appUserProvider).valueOrNull;
+  if (user == null) return const [];
+  final rows = await ref
+      .watch(supabaseProvider)
+      .from('branches')
+      .select('id, name, kind, allow_sales')
+      .eq('business_id', user.business.id)
+      .eq('is_active', true)
+      .order('name');
+  return [
+    for (final r in rows) (id: r['id'] as String, name: r['name'] as String, kind: (r['kind'] as String?) ?? 'branch', allowSales: r['allow_sales'] != false),
+  ];
 });
 
 AppUser? _lastKnownUser;
@@ -74,8 +121,13 @@ final currentUserProvider = Provider<AppUser>((ref) {
   if (u != null) _lastKnownUser = u;
   final user = u ?? _lastKnownUser;
   if (user == null) throw StateError('No signed-in user');
+  final chosen = ref.watch(activeBranchProvider);
+  if (chosen != null && !user.branchRestricted && chosen.id != user.branchId) return user.withBranch(chosen.id, chosen.name);
   return user;
 });
+
+/// Report filter on the dashboard and reports: null means all branches. Restricted users are always held to their own.
+final reportBranchProvider = StateProvider<String?>((ref) => null);
 
 class ThemeController extends Notifier<ThemeMode> {
   static const _key = 'theme_mode';

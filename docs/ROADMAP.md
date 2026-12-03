@@ -3,7 +3,11 @@
 Every feature in the EZ POS feature plan (EZ_POS_Feature_Plan_BN.md) appears below with the phase it ships in.
 Status: **Done** = in this release, otherwise the target phase.
 
-Phase 1 Core POS (done) | Phase 2 Installments and advanced inventory (complete in code, see Progress.md) | Phase 3 Intelligence and multi-branch | Phase 4 Advanced retail
+Phase 1 Core POS (done) | Phase 2 Installments and advanced inventory (complete in code, see Progress.md) | Phase 3 Intelligence and multi-branch (complete in code, see Progress.md) | Phase 4 Advanced retail (complete in code, see Progress.md)
+
+A "3" in the tables below means the item belongs to Phase 3. Phase 3 is now written end to end (database tested, screens
+not yet compiled). The one open Phase 3 item is push notifications, which needs your Firebase project. Progress.md lists
+every item with its state.
 
 ## 3. Dashboard
 | Feature | Phase |
@@ -121,7 +125,7 @@ Down payment, schedules, custom schedule, guarantor and reference details, colle
 | Export to PDF, Excel, CSV; saved reports | 3 |
 
 ## 15. Multi-branch and warehouse
-Schema is ready (branch on every record). Branch management, warehouses, branch POS and stock, consolidated dashboard: **Phase 3**.
+Branch management, warehouses, working-branch switcher, branch POS and stock, branch prices, branch limits per user and the consolidated dashboard: **Phase 3, written**.
 
 ## 16. Employees, roles, permissions
 | Feature | Phase |
@@ -132,7 +136,7 @@ Schema is ready (branch on every record). Branch management, warehouses, branch 
 | Branch restriction per user | 3 |
 
 ## 17. Notifications
-In-app low stock list is Done. Push, SMS, WhatsApp, email, templates, customer reminders: **Phase 3**.
+In-app alerts, alert settings, customer message queue, templates, quiet hours and reminders: **Phase 3, written**. Delivery by SMS, WhatsApp and email needs a provider; push needs Firebase.
 
 ## 18 and 19. Mobile and web experience
 | Feature | Phase |

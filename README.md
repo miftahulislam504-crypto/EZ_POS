@@ -3,7 +3,7 @@
 Retail management software for shops: POS billing, customers and dues, suppliers and purchases, inventory, expenses and reports.
 One Flutter codebase for Android, iOS and Web, backed by Supabase (Postgres, Auth, Storage, Edge Functions).
 
-**Current release: Phase 1 - Core POS.** See `docs/ROADMAP.md` for every feature in the plan and the phase it ships in.
+**Current release: Phase 4 - Advanced retail, complete in code** (Phases 1 to 3 are included). The database and all Phase 4 screens are written; the database is tested, the app has not been compiled or run yet (see `Progress.md`, "Verification" and "Test on a device first"). `Progress.md` says what is done and what is not yet compiled or run. See `docs/ROADMAP.md` for every feature in the plan and the phase it ships in.
 
 ## What is in Phase 1
 
@@ -25,9 +25,10 @@ One Flutter codebase for Android, iOS and Web, backed by Supabase (Postgres, Aut
 
 ```
 lib/
-  core/        theme, widgets, formatting, providers, router, PDF builder
-  features/    auth, shell, dashboard, pos, sales, customers, suppliers, products,
-               inventory, purchases, transactions, expenses, reports, settings
+  core/        theme, widgets, formatting, providers, router, PDF builder, offline queue
+  features/    auth, shell, dashboard, pos, sales, customers, suppliers, products, pricing,
+               inventory, purchases, transactions, expenses, reports (with builder), settings,
+               approvals, notifications, activity, data_tools (import, export, data policy), sync
 supabase/
   migrations/  0001 core, 0002 tables and security, 0003 functions, 0004 reports, 0005 storage
   functions/   create-staff (edge function)
@@ -82,6 +83,10 @@ Barcode scanners that type into the keyboard (most USB and Bluetooth scanners) w
 
 - Dart: `flutter test` (cart maths must match the database to the paisa).
 - SQL: `supabase/tests/scenario_phase1.py` applies the migrations to a scratch Postgres and runs purchases, sales, returns, payments, voids, permissions and row-level-security checks (`pip install pgserver psycopg2-binary`, then run `apply_migrations.py` followed by `scenario_phase1.py`).
+
+Phase 3 database tests: after `apply_migrations.py` run `scenario_phase2.py`, `scenario_phase2_finish.py`, `scenario_phase3.py` and `scenario_phase3_tools.py` (600 checks across all five suites). Phase 4: also run `scenario_phase4.py`, `scenario_phase4_b.py` and `scenario_phase4_pos.py` (898 checks across all eight suites). Run each with `python3 run_dhaka.py scenario_x.py` so the date matches the business time zone.
+
+Customer messages: deploy `supabase/functions/send-messages` (`supabase functions deploy send-messages`) and set the provider secrets listed at the top of its `index.ts`. It has not been tested against any provider.
 
 ## Notes and known limits of this release
 

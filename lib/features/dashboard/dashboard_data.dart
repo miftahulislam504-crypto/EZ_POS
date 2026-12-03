@@ -103,3 +103,86 @@ final topCategoriesProvider = FutureProvider.autoDispose.family<List<TopItem>, i
 final lowStockProvider = FutureProvider.autoDispose<List<StockRow>>((ref) {
   return ref.watch(inventoryRepoProvider).stockReport((filter: 'attention', search: '', limit: 8));
 });
+
+
+/// The home screen sections a person can reorder or hide. The greeting and quick actions always stay on top.
+class DashboardSection {
+  const DashboardSection(this.key, this.label, this.description);
+
+  final String key;
+  final String label;
+  final String description;
+
+  static const all = <DashboardSection>[
+    DashboardSection('summary', 'Today at a glance', 'Sales, purchases, dues, stock value and more'),
+    DashboardSection('cash', 'Cash and installments', 'Open cash register and installments due'),
+    DashboardSection('trend', 'Sales trend', 'Line chart by week, month or year'),
+    DashboardSection('top', 'Top sellers', 'Best products and categories'),
+    DashboardSection('stock_sales', 'Stock alerts and recent sales', 'What needs attention and what just sold'),
+    DashboardSection('collections', 'Recent collections', 'Payments received from customers'),
+  ];
+}
+
+/// One person's home screen: the order of sections, the hidden ones and the chart range (week, month or year).
+class DashboardLayout {
+  const DashboardLayout({required this.order, required this.hidden, required this.range});
+
+  final List<String> order;
+  final Set<String> hidden;
+
+  /// week, month or year
+  final String range;
+
+  static DashboardLayout get standard => DashboardLayout(order: [for (final s in DashboardSection.all) s.key], hidden: const {}, range: 'week');
+
+  /// Reads what was saved and makes sure every known section appears exactly once, so a newer app version never loses a section.
+  factory DashboardLayout.fromJson(Map<String, dynamic>? j) {
+    if (j == null || j.isEmpty) return standard;
+    final known = [for (final s in DashboardSection.all) s.key];
+    final saved = [for (final k in (j['order'] as List? ?? const [])) k.toString()].where(known.contains).toList();
+    final order = [...{...saved, ...known}];
+    final hidden = {for (final k in (j['hidden'] as List? ?? const [])) k.toString()}.where(known.contains).toSet();
+    final r = j['range'] as String?;
+    return DashboardLayout(order: order, hidden: hidden, range: const ['week', 'month', 'year'].contains(r) ? r! : 'week');
+  }
+
+  Map<String, dynamic> toJson() => {'order': order, 'hidden': hidden.toList(), 'range': range};
+
+  DashboardLayout copyWith({List<String>? order, Set<String>? hidden, String? range}) => DashboardLayout(order: order ?? this.order, hidden: hidden ?? this.hidden, range: range ?? this.range);
+
+  /// Days covered by the chart and the top lists.
+  int get days => switch (range) {
+        'month' => 30,
+        'year' => 365,
+        _ => 7,
+      };
+}
+
+final dashboardLayoutProvider = FutureProvider.autoDispose<DashboardLayout>((ref) async {
+  final uid = ref.watch(userIdProvider);
+  if (uid == null) return DashboardLayout.standard;
+  final row = await ref.watch(supabaseProvider).from('dashboard_layouts').select('layout').eq('user_id', uid).maybeSingle();
+  return DashboardLayout.fromJson(row == null ? null : asMap(row['layout']));
+});
+
+Future<void> saveDashboardLayout(WidgetRef ref, DashboardLayout layout) async {
+  await ref.read(supabaseProvider).rpc('save_dashboard_layout', params: {'p_layout': layout.toJson()});
+}
+
+/// Twelve months ending this month, for the Year view of the chart.
+final monthlySalesProvider = FutureProvider.autoDispose<List<TrendPoint>>((ref) async {
+  final now = DateTime.now();
+  final from = DateTime(now.year, now.month - 11, 1);
+  final res = await ref.watch(supabaseProvider).rpc('sales_series', params: {'p_from': _isoDay(from), 'p_to': _isoDay(now), 'p_granularity': 'month', 'p_branch': null});
+  final byMonth = {
+    for (final r in asRows(res)) DateTime.parse(r['period'] as String).toLocal().year * 12 + DateTime.parse(r['period'] as String).month: r,
+  };
+  return [
+    for (var i = 0; i < 12; i++)
+      () {
+        final m = DateTime(from.year, from.month + i, 1);
+        final r = byMonth[m.year * 12 + m.month];
+        return TrendPoint(day: m, sales: r == null ? 0 : dbl(r['sales']), invoices: r == null ? 0 : intOf(r['invoices']), profit: r == null ? null : dblOrNull(r['profit']));
+      }()
+  ];
+});

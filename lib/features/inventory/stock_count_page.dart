@@ -16,6 +16,7 @@ import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 import '../products/product_picker.dart';
 import 'transfers_data.dart';
+import '../approvals/approval_helper.dart';
 
 /// Past and open stock counts, with a button to start a new one.
 class StockCountsPage extends ConsumerWidget {
@@ -143,29 +144,39 @@ class _StockCountPageState extends ConsumerState<StockCountPage> {
       _saving = true;
       _error = null;
     });
-    try {
-      final res = await ref.read(transfersRepoProvider).saveCount({
-        if (_id != null) 'id': _id,
-        'finalize': finalize,
-        'items': [
-          for (final l in _lines)
-            {'product_id': l.productId, 'counted_quantity': Fmt.parse(l.counted.text), 'reason': l.reason.text.trim().isEmpty ? null : l.reason.text.trim()}
-        ],
-      });
-      refreshAfterTransaction(ref);
-      ref.invalidate(stockCountsProvider);
-      if (mounted) {
-        context.pop();
-        showToast(context, finalize ? 'Count finished. Stock corrected for ${res['adjusted_products']} product(s).' : 'Count saved');
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = friendlyError(e);
+    // Finishing a count adjusts stock, so a business rule can ask for a manager first.
+    Map<String, dynamic>? res;
+    final done = await ApprovalHelper.guard(
+      context,
+      ref,
+      type: 'stock_adjustment',
+      summary: 'Finish stock count',
+      entityType: _id == null ? null : 'stock_count',
+      entityId: _id,
+      onError: (e) => setState(() => _error = friendlyError(e)),
+      action: (approvalId) async {
+        res = await ref.read(transfersRepoProvider).saveCount({
+          if (_id != null) 'id': _id,
+          if (_id == null) 'branch_id': ref.read(currentUserProvider).branchId,
+          'finalize': finalize,
+          if (approvalId != null) 'approval_id': approvalId,
+          'items': [
+            for (final l in _lines)
+              {'product_id': l.productId, 'counted_quantity': Fmt.parse(l.counted.text), 'reason': l.reason.text.trim().isEmpty ? null : l.reason.text.trim()}
+          ],
         });
-      }
+      },
+    );
+    if (!mounted) return;
+    final saved = res;
+    if (!done || saved == null) {
+      setState(() => _saving = false);
+      return;
     }
+    refreshAfterTransaction(ref);
+    ref.invalidate(stockCountsProvider);
+    context.pop();
+    showToast(context, finalize ? 'Count finished. Stock corrected for ${saved['adjusted_products']} product(s).' : 'Count saved');
   }
 
   @override

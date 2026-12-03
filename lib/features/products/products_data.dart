@@ -28,6 +28,7 @@ class Product {
     this.sellingPrice = 0,
     this.wholesalePrice,
     this.minSellingPrice,
+    this.maxDiscountPercent,
     this.taxRate = 0,
     this.warrantyMonths,
     this.description,
@@ -60,6 +61,9 @@ class Product {
   final double sellingPrice;
   final double? wholesalePrice;
   final double? minSellingPrice;
+
+  /// Largest discount a cashier may give on this product without approval. Empty means the business limit applies.
+  final double? maxDiscountPercent;
   final double taxRate;
   final int? warrantyMonths;
   final String? description;
@@ -71,6 +75,7 @@ class Product {
   final double damaged;
 
   bool get isService => !trackStock;
+  bool get isBundle => productType == 'combo';
   bool get usesSerials => trackStock && (trackingType == 'serial' || trackingType == 'imei');
   bool get usesBatches => trackStock && (trackingType == 'batch' || trackingType == 'expiry');
   bool get outOfStock => trackStock && stock <= 0;
@@ -103,6 +108,7 @@ class Product {
       sellingPrice: dbl(j['selling_price']),
       wholesalePrice: dblOrNull(j['wholesale_price']),
       minSellingPrice: dblOrNull(j['min_selling_price']),
+      maxDiscountPercent: dblOrNull(j['max_discount_percent']),
       taxRate: dbl(j['tax_rate']),
       warrantyMonths: j['warranty_months'] == null ? null : intOf(j['warranty_months']),
       description: j['description'] as String?,
@@ -129,10 +135,12 @@ class Product {
         'price': sellingPrice,
         'wholesale': wholesalePrice,
         'min_price': minSellingPrice,
+        'max_discount': maxDiscountPercent,
         'tax': taxRate,
         'image': imageUrl,
         'stock': stock,
         'category': categoryName,
+        'type': productType,
       };
 
   factory Product.fromCache(Map<String, dynamic> j) => Product(
@@ -148,10 +156,12 @@ class Product {
         sellingPrice: dbl(j['price']),
         wholesalePrice: dblOrNull(j['wholesale']),
         minSellingPrice: dblOrNull(j['min_price']),
+        maxDiscountPercent: dblOrNull(j['max_discount']),
         taxRate: dbl(j['tax']),
         imageUrl: j['image'] as String?,
         stock: dbl(j['stock']),
         categoryName: j['category'] as String?,
+        productType: (j['type'] as String?) ?? 'standard',
       );
 }
 

@@ -89,11 +89,13 @@ class _ProductsTabState extends ConsumerState<ProductsTab> {
                     if (v == 'inactive') setState(() => _showInactive = !_showInactive);
                     if (v == 'catalog') context.push('/settings/catalog');
                     if (v == 'labels') context.push('/products/labels');
+                    if (v == 'bundle') context.push('/bundles/new');
                   },
                   itemBuilder: (_) => [
                     CheckedPopupMenuItem(value: 'inactive', checked: _showInactive, child: const Text('Show inactive')),
                     const PopupMenuItem(value: 'catalog', child: Text('Categories, brands and units')),
                     const PopupMenuItem(value: 'labels', child: Text('Print barcode labels')),
+                    if (user.can(Perm.productsManage)) const PopupMenuItem(value: 'bundle', child: Text('New bundle')),
                   ],
                 ),
               ],
@@ -187,6 +189,7 @@ class StockPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (product.isBundle) return const StatusPill('Bundle', tone: Tone.brand, dense: true);
     if (product.isService) return const StatusPill('Service', dense: true);
     final tone = product.outOfStock ? Tone.danger : (product.lowStock ? Tone.warning : Tone.success);
     final label = product.outOfStock ? 'Out of stock' : '${Fmt.qty(product.stock)} ${product.unitName ?? ''}'.trim();
@@ -298,7 +301,7 @@ Future<void> showProductSheet(BuildContext context, WidgetRef ref, Product p) {
             if (user.can(Perm.productsManage))
               AppButton('Edit', icon: Icons.edit_outlined, dense: true, onPressed: () {
                 Navigator.pop(ctx);
-                context.push('/products/${p.id}/edit');
+                context.push(p.productType == 'combo' ? '/bundles/${p.id}' : '/products/${p.id}/edit');
               }),
             if (user.can(Perm.inventoryAdjust) && p.trackStock)
               AppButton('Adjust stock', icon: Icons.tune_rounded, dense: true, kind: ButtonKind.secondary, onPressed: () {
