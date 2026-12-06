@@ -82,6 +82,20 @@ import '../../features/service/exchange_requests_page.dart';
 import '../../features/service/service_page.dart';
 import '../../features/service/service_ticket_form_page.dart';
 import '../../features/service/service_ticket_page.dart';
+import '../../features/products/variable_product_page.dart';
+import '../../features/inventory/reservations_page.dart';
+import '../../features/inventory/availability_tab.dart';
+import '../../features/installments/late_fee_report_page.dart';
+import '../../features/settings/late_fee_settings_page.dart';
+import '../../features/commission/commission_page.dart';
+import '../../features/commission/commission_rules_page.dart';
+import '../../features/paylinks/payment_links_page.dart';
+import '../../features/portal/portal_page.dart';
+import '../../features/portal/pay_link_page.dart';
+import '../../features/integrations/accounting_page.dart';
+import '../../features/integrations/channels_page.dart';
+import '../../features/integrations/online_payments_page.dart';
+import '../../features/integrations/scheduler_page.dart';
 
 final _rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 final _shellKey = GlobalKey<NavigatorState>(debugLabel: 'shell');
@@ -95,6 +109,15 @@ bool _allowed(String path, AppUser u) {
   if (starts('/settings/team') || starts('/settings/roles')) return u.can(Perm.usersManage);
   if (starts('/settings/catalog')) return u.can(Perm.productsManage);
   if (starts('/settings/installments') || starts('/settings/branches') || starts('/settings/approvals')) return u.can(Perm.settingsManage);
+  if (starts('/settings/late-fee') || starts('/settings/schedule')) return u.can(Perm.settingsManage);
+  if (starts('/settings/online-payments') || starts('/settings/channels')) return u.can(Perm.integrationsManage);
+  if (starts('/settings/accounting')) return u.canAny([Perm.accountingExport, Perm.integrationsManage]);
+  if (starts('/commission/rules')) return u.can(Perm.commissionManage);
+  if (starts('/commission')) return u.canAny([Perm.commissionView, Perm.commissionManage, Perm.salesCreate]);
+  if (starts('/payment-links')) return u.can(Perm.paylinksManage);
+  if (starts('/products/variable')) return u.can(Perm.productsManage);
+  if (starts('/inventory/reservations')) return u.canAny([Perm.inventoryReserve, Perm.inventoryView]);
+  if (starts('/reports/late-fees')) return u.canAny([Perm.latefeesView, Perm.reportsView]);
   if (starts('/settings/business') || starts('/settings/sales') || starts('/settings/receipt') || starts('/settings/payment-methods') || starts('/settings/product-rules')) {
     return u.can(Perm.settingsManage);
   }
@@ -168,6 +191,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final path = state.uri.path;
+      // Customer pages are opened from a link, signed in or not.
+      if (path.startsWith('/portal/') || path.startsWith('/pay/')) return null;
       final signedIn = ref.read(userIdProvider) != null;
       if (!signedIn) return _publicPaths.contains(path) ? null : '/login';
 
@@ -186,6 +211,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, __) => const LoginPage()),
       GoRoute(path: '/signup', builder: (_, __) => const SignUpPage()),
       GoRoute(path: '/setup', builder: (_, __) => const SetupPage()),
+      GoRoute(path: '/portal/:token', builder: (_, s) => PortalPage(token: s.pathParameters['token']!)),
+      GoRoute(path: '/pay/:token', builder: (_, s) => PayLinkPage(token: s.pathParameters['token']!)),
       ShellRoute(
         navigatorKey: _shellKey,
         builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
@@ -218,6 +245,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       full('/installments/reminders', (_) => const RemindersPage()),
       full('/installments/report', (_) => const InstallmentReportPage()),
       full('/installments/:id', (s) => PlanDetailPage(planId: s.pathParameters['id']!)),
+      full('/inventory/reservations', (_) => const ReservationsPage()),
+      full('/inventory/reorder', (_) => const ReorderPage()),
+      full('/products/variable/new', (_) => const VariableProductPage()),
+      full('/products/variable/:id', (s) => VariableProductPage(productId: s.pathParameters['id']!)),
+      full('/settings/late-fee', (_) => const LateFeeSettingsPage()),
+      full('/settings/schedule', (_) => const SchedulerPage()),
+      full('/settings/online-payments', (_) => const OnlinePaymentSettingsPage()),
+      full('/settings/channels', (_) => const ChannelsPage()),
+      full('/settings/accounting', (_) => const AccountingPage()),
+      full('/commission', (_) => const CommissionPage()),
+      full('/commission/rules', (_) => const CommissionRulesPage()),
+      full('/payment-links', (_) => const PaymentLinksPage()),
+      full('/reports/late-fees', (_) => const LateFeeReportPage()),
       full('/inventory/transfers', (_) => const TransfersPage()),
       full('/inventory/transfers/new', (_) => const TransferFormPage()),
       full('/inventory/transfers/:id', (s) => TransferDetailPage(transferId: s.pathParameters['id']!)),

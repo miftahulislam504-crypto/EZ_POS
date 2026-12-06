@@ -15,7 +15,6 @@ class SettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
-    final mode = ref.watch(themeModeProvider);
     final c = context.colors;
 
     Widget tile(IconData icon, String title, String subtitle, VoidCallback onTap, {Tone tone = Tone.brand}) => Padding(
@@ -73,6 +72,8 @@ class SettingsPage extends ConsumerWidget {
             tile(Icons.qr_code_2_rounded, 'SKU and barcode rules', 'Product code prefix, number length and barcode prefix', () => context.push('/settings/product-rules'), tone: Tone.info),
             tile(Icons.account_balance_wallet_outlined, 'Payment methods', 'Cash, bKash, Nagad, bank and card accounts', () => context.push('/settings/payment-methods')),
             tile(Icons.event_repeat_rounded, 'Installments', 'Defaults, reminders and agreement terms', () => context.push('/settings/installments'), tone: Tone.brand),
+            tile(Icons.timer_outlined, 'Late fee', 'Automatic fee on overdue installments: rate, grace days and cap', () => context.push('/settings/late-fee'), tone: Tone.warning),
+            tile(Icons.schedule_rounded, 'Scheduled jobs', 'Recurring expenses, alerts and late fees that run by themselves', () => context.push('/settings/schedule'), tone: Tone.info),
             tile(Icons.verified_user_outlined, 'Approval rules', 'Which actions need a manager and above what amount', () => context.push('/settings/approvals'), tone: Tone.warning),
             tile(Icons.store_mall_directory_outlined, 'Branches and counters', 'Branches, warehouses and cash counters', () => context.push('/settings/branches'), tone: Tone.info),
           ],
@@ -80,6 +81,12 @@ class SettingsPage extends ConsumerWidget {
             const SectionHeader('Notifications'),
             tile(Icons.notifications_active_outlined, 'Alerts', 'Choose which alerts you receive and their limits', () => context.push('/settings/alerts'), tone: Tone.info),
             tile(Icons.sms_outlined, 'Customer messages', 'SMS, WhatsApp and email, quiet hours and templates', () => context.push('/settings/messaging'), tone: Tone.brand),
+          ],
+          if (user.canAny([Perm.integrationsManage, Perm.accountingExport])) ...[
+            const SectionHeader('Connections'),
+            if (user.can(Perm.integrationsManage)) tile(Icons.account_balance_wallet_outlined, 'Online payments', 'Payment instructions, receiving account and gateway key', () => context.push('/settings/online-payments'), tone: Tone.brand),
+            if (user.can(Perm.integrationsManage)) tile(Icons.storefront_outlined, 'Sales channels', 'Connect an online shop: catalogue, stock and orders', () => context.push('/settings/channels'), tone: Tone.info),
+            tile(Icons.table_view_outlined, 'Accounting export', 'Voucher lines and account codes for your bookkeeper', () => context.push('/settings/accounting'), tone: Tone.success),
           ],
           if (user.can(Perm.dataExport)) ...[
             const SectionHeader('Data'),
@@ -94,19 +101,6 @@ class SettingsPage extends ConsumerWidget {
           ],
           const SectionHeader('This device'),
           tile(Icons.print_outlined, 'Printer on this device', 'Print receipts straight to a Bluetooth, USB or network thermal printer', () => context.push('/settings/printer'), tone: Tone.info),
-          const SectionHeader('Appearance'),
-          AppCard(
-            padding: const EdgeInsets.all(14),
-            child: SegmentedButton<ThemeMode>(
-              segments: const [
-                ButtonSegment(value: ThemeMode.light, label: Text('Light'), icon: Icon(Icons.light_mode_outlined)),
-                ButtonSegment(value: ThemeMode.dark, label: Text('Dark'), icon: Icon(Icons.dark_mode_outlined)),
-                ButtonSegment(value: ThemeMode.system, label: Text('System'), icon: Icon(Icons.brightness_auto_outlined)),
-              ],
-              selected: {mode},
-              onSelectionChanged: (s) => ref.read(themeModeProvider.notifier).set(s.first),
-            ),
-          ),
           const SectionHeader('Account'),
           tile(Icons.logout_rounded, 'Sign out', 'You will need to sign in again', () async {
             if (await confirmDialog(context, title: 'Sign out?', message: 'Held sales stay on this device.', confirmLabel: 'Sign out')) {

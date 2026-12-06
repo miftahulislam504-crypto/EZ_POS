@@ -10,6 +10,7 @@ import '../../core/widgets/feedback.dart';
 import '../../core/widgets/inputs.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
+import '../customers/credit_data.dart';
 import '../customers/party_widgets.dart';
 import '../inventory/serial_widgets.dart';
 import '../products/products_tab.dart';
@@ -19,6 +20,7 @@ import 'checkout_sheet.dart';
 import 'customer_picker.dart';
 import 'offers_panel.dart';
 import 'pos_controller.dart';
+import 'pos_sale_extras.dart';
 import 'program_preview.dart';
 
 class CartPanel extends ConsumerWidget {
@@ -39,7 +41,11 @@ class CartPanel extends ConsumerWidget {
 
     Future<void> pickCustomer() async {
       final pick = await showCustomerPicker(context);
-      if (pick != null) notifier.setCustomer(pick.customer);
+      if (pick != null) {
+        notifier.setCustomer(pick.customer);
+        // read the credit position fresh for the newly chosen customer
+        if (pick.customer != null) ref.invalidate(creditStatusProvider(pick.customer!.id));
+      }
     }
 
     return Container(
@@ -102,6 +108,18 @@ class CartPanel extends ConsumerWidget {
                   ],
                 ),
               ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: Column(
+              children: [
+                const SalespersonTile(),
+                if (cart.customer != null) ...[
+                  const SizedBox(height: 6),
+                  CreditLeftLine(customerId: cart.customer!.id),
+                ],
+              ],
             ),
           ),
           const SizedBox(height: 8),

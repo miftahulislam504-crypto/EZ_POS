@@ -35,6 +35,10 @@ class Product {
     this.imageUrl,
     this.supplierId,
     this.lowStockLimit = 0,
+    this.maxStockLimit,
+    this.parentId,
+    this.variantAttributes,
+    this.variantOptions,
     this.isActive = true,
     this.stock = 0,
     this.damaged = 0,
@@ -70,12 +74,25 @@ class Product {
   final String? imageUrl;
   final String? supplierId;
   final double lowStockLimit;
+
+  /// Stock above this is flagged as too much. Empty means no limit.
+  final double? maxStockLimit;
+
+  /// For a variant: the variable product it belongs to, and its option values such as {Size: M, Color: Red}.
+  final String? parentId;
+  final Map<String, String>? variantAttributes;
+
+  /// For a variable product: its options, as [{name: Size, values: [S, M]}].
+  final List<Map<String, dynamic>>? variantOptions;
   final bool isActive;
   final double stock;
   final double damaged;
 
   bool get isService => !trackStock;
   bool get isBundle => productType == 'combo';
+  bool get isVariableParent => productType == 'variable';
+  bool get isVariant => parentId != null;
+  bool get overStock => trackStock && maxStockLimit != null && stock > maxStockLimit!;
   bool get usesSerials => trackStock && (trackingType == 'serial' || trackingType == 'imei');
   bool get usesBatches => trackStock && (trackingType == 'batch' || trackingType == 'expiry');
   bool get outOfStock => trackStock && stock <= 0;
@@ -115,6 +132,10 @@ class Product {
       imageUrl: j['image_url'] as String?,
       supplierId: j['supplier_id'] as String?,
       lowStockLimit: dbl(j['low_stock_limit']),
+      maxStockLimit: dblOrNull(j['max_stock_limit']),
+      parentId: j['parent_id'] as String?,
+      variantAttributes: j['variant_attributes'] is Map ? {for (final e in (j['variant_attributes'] as Map).entries) e.key.toString(): e.value.toString()} : null,
+      variantOptions: j['variant_options'] is List ? [for (final o in (j['variant_options'] as List)) Map<String, dynamic>.from(o as Map)] : null,
       isActive: j['is_active'] != false,
       stock: stock,
       damaged: damaged,
@@ -165,7 +186,8 @@ class Product {
       );
 }
 
-typedef ProductQuery = ({String search, String? categoryId, int limit, bool includeInactive});
+/// sellable: true leaves out variable products (they are only a group; their variants are what is sold and bought).
+typedef ProductQuery = ({String search, String? categoryId, int limit, bool includeInactive, bool sellable});
 
 const productSelect = '*, categories(name), brands(name), units(short_name), stock_levels(quantity, damaged_quantity)';
 
@@ -178,6 +200,7 @@ class ProductRepository {
   Future<List<Product>> list(ProductQuery q) async {
     var query = _client.from('products').select(productSelect);
     if (!q.includeInactive) query = query.eq('is_active', true);
+    if (q.sellable) query = query.neq('product_type', 'variable');
     if (q.categoryId != null) query = query.eq('category_id', q.categoryId!);
     final s = safeSearch(q.search);
     if (s.isNotEmpty) query = query.or('name.ilike.%$s%,sku.ilike.%$s%,barcode.ilike.%$s%,model.ilike.%$s%');
@@ -193,6 +216,7 @@ class ProductRepository {
         .from('products')
         .select(productSelect)
         .eq('is_active', true)
+        .neq('product_type', 'variable')
         .or('barcode.eq.$s,sku.eq.$s')
         .limit(1);
     return rows.isEmpty ? null : Product.fromRow(rows.first);

@@ -1,3 +1,5 @@
+import '../paylinks/link_widgets.dart';
+import 'late_fee_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -144,6 +146,8 @@ class _PlanBody extends ConsumerWidget {
           runSpacing: 8,
           children: [
             if (canCollect) AppButton('Collect', icon: Icons.payments_outlined, dense: true, onPressed: () => _collect(context, ref)),
+            if (canCollect && user.can(Perm.paylinksManage))
+              AppButton('Payment link', icon: Icons.account_balance_wallet_outlined, kind: ButtonKind.secondary, dense: true, onPressed: () => showCreatePaymentLink(context, ref, customerId: p.customerId, planId: p.id, suggestedAmount: p.outstanding)),
             if (canCollect) AppButton('Follow-up', icon: Icons.flag_outlined, kind: ButtonKind.secondary, dense: true, onPressed: () => _addFollowup(context, ref)),
             AppButton('Agreement', icon: Icons.description_outlined, kind: ButtonKind.secondary, dense: true, onPressed: () => _print(context, ref, installmentAgreementDoc(detail))),
             AppButton('Share', icon: Icons.ios_share_rounded, kind: ButtonKind.secondary, dense: true, onPressed: () => _print(context, ref, installmentAgreementDoc(detail), share: true)),
@@ -153,6 +157,7 @@ class _PlanBody extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 20),
+        LateFeeSection(planId: p.id),
         const SectionHeader('Schedule'),
         for (final i in detail.items)
           Padding(

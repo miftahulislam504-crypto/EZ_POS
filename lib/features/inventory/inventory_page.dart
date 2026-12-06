@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/data/providers.dart';
@@ -14,6 +13,7 @@ import '../../core/widgets/stat_card.dart';
 import '../../core/widgets/surfaces.dart';
 import '../products/products_tab.dart';
 import 'adjust_stock_sheet.dart';
+import 'availability_tab.dart';
 import 'inventory_data.dart';
 
 class InventoryPage extends ConsumerWidget {
@@ -25,7 +25,7 @@ class InventoryPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
     return DefaultTabController(
-      length: 3,
+      length: 4,
       initialIndex: initialTab,
       child: PageScaffold(
         title: 'Inventory',
@@ -35,8 +35,8 @@ class InventoryPage extends ConsumerWidget {
           IconButton(tooltip: 'Serial and IMEI lookup', icon: const Icon(Icons.manage_search_rounded), onPressed: () => context.push('/inventory/serials')),
           IconButton(tooltip: 'Expiry alerts', icon: const Icon(Icons.event_busy_outlined), onPressed: () => context.push('/inventory/expiry')),
         ],
-        bottom: const TabBar(isScrollable: true, tabs: [Tab(text: 'Products'), Tab(text: 'Stock'), Tab(text: 'Movements')]),
-        body: const TabBarView(children: [ProductsTab(), StockTab(), MovementsTab()]),
+        bottom: const TabBar(isScrollable: true, tabs: [Tab(text: 'Products'), Tab(text: 'Stock'), Tab(text: 'Availability'), Tab(text: 'Movements')]),
+        body: const TabBarView(children: [ProductsTab(), StockTab(), AvailabilityTab(), MovementsTab()]),
       ),
     );
   }

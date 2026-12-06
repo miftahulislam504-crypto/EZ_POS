@@ -7,6 +7,7 @@ import '../../core/data/providers.dart';
 import '../../core/errors.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/json.dart';
+import '../../core/widgets/buttons.dart';
 import '../../core/widgets/feedback.dart';
 import '../../core/widgets/inputs.dart';
 import '../../core/widgets/layout.dart';
@@ -136,7 +137,10 @@ class _InstallmentSettingsPageState extends ConsumerState<InstallmentSettingsPag
         ]),
         FormSection('Agreement', subtitle: 'Printed on the installment agreement.', children: [
           AppTextField(controller: _terms, label: 'Terms and conditions', maxLines: 4),
-          AppTextField(controller: _lateFee, label: 'Late fee policy (text only)', maxLines: 2, helper: 'Shown on the agreement. Late fees are not charged automatically.'),
+          AppTextField(controller: _lateFee, label: 'Late fee policy (text only)', maxLines: 2, helper: 'Shown on the agreement. Automatic late fees are set under Late fee settings.'),
+        ]),
+        FormSection('Automatic late fee', subtitle: 'Charge a fee on overdue installments from the rate, grace days and cap you choose.', children: [
+          AppButton('Late fee settings', icon: Icons.timer_outlined, kind: ButtonKind.secondary, onPressed: () => context.push('/settings/late-fee')),
         ]),
       ],
     );

@@ -25,7 +25,7 @@ class _ProductPickerBodyState extends ConsumerState<_ProductPickerBody> {
 
   @override
   Widget build(BuildContext context) {
-    final value = ref.watch(productsProvider((search: _q, categoryId: null, limit: 40, includeInactive: false)));
+    final value = ref.watch(productsProvider((search: _q, categoryId: null, limit: 40, includeInactive: false, sellable: true)));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -1,3 +1,4 @@
+import 'core/push/push_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,13 +22,13 @@ class EzPosApp extends ConsumerWidget {
       );
     }
     final router = ref.watch(routerProvider);
-    final mode = ref.watch(themeModeProvider);
+    ref.watch(pushRegistrationProvider);
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: AppConfig.appName,
+      // The app is always light. There is no dark mode.
       theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: mode,
+      themeMode: ThemeMode.light,
       scaffoldMessengerKey: rootMessengerKey,
       routerConfig: router,
     );

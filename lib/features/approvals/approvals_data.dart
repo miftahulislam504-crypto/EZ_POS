@@ -12,6 +12,9 @@ const approvalTypes = <String, String>{
   'payment_correction': 'Correcting a customer payment',
 };
 
+/// Name of any approval type, including the ones that have no editable limit (selling above a customer's credit limit).
+String approvalTypeLabel(String type) => approvalTypes[type] ?? (type == 'credit_limit' ? 'Credit above the limit' : type);
+
 /// What the limit means for each type.
 const approvalLimitHint = <String, String>{
   'sale_discount': 'Discount percentage from which approval is needed',

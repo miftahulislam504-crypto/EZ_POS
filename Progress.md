@@ -1,6 +1,6 @@
 # EZ POS - Progress
 
-Last updated: 2 Dec 2026. Stack: Flutter (Android, iOS, Web) and Supabase (Postgres, Auth, Storage).
+Last updated: 6 Dec 2026. Stack: Flutter (Android, iOS, Web) and Supabase (Postgres, Auth, Storage).
 
 ## How to read this file
 
@@ -12,8 +12,8 @@ Last updated: 2 Dec 2026. Stack: Flutter (Android, iOS, Web) and Supabase (Postg
 
 ## Verification (be aware of this)
 
-- Database: all migrations (0001 to 0029) apply on a clean PostgreSQL 16. Eight scenario suites pass with no failures
-  (898 checks): `scenario_phase1.py` (41), `scenario_phase2.py` (145), `scenario_phase2_finish.py` (80),
+- Database: all migrations (0001 to 0036) apply on a clean PostgreSQL 16. Thirteen scenario suites pass with no failures
+  (1259 checks: the eight below, 898, plus five gap-pass suites, 361, listed under "Gap pass"): `scenario_phase1.py` (41), `scenario_phase2.py` (145), `scenario_phase2_finish.py` (80),
   `scenario_phase3.py` (182), `scenario_phase3_tools.py` (152), `scenario_phase4.py` (132: combos, price lists,
   promotions, coupons, membership, loyalty, gift cards, warranties, supplier catalogue, purchase orders),
   `scenario_phase4_b.py` (112: warranty look-up, service tickets and billing, exchange workflow, CRM, segments, campaigns) and
@@ -24,13 +24,13 @@ Last updated: 2 Dec 2026. Stack: Flutter (Android, iOS, Web) and Supabase (Postg
   24:00 UTC the two dates differ and a few date checks fail by one day, with or without Phase 4. `run_dhaka.py` runs a suite
   with the Dhaka date so this does not happen. The password check runs against a stand-in for `crypt()` because the scratch
   database has no pgcrypto.
-- Flutter: this build environment has no Flutter SDK, so the app was **not compiled and not run**. All 168 Dart files in
-  `lib` and the 6 files in `test` parse without syntax errors (checked with a Dart parser, which is lenient about structure).
+- Flutter: this build environment has no Flutter SDK, so the app was **not compiled and not run**. All 169 Dart files in
+  `lib` and the 7 files in `test` parse without syntax errors (checked with a Dart parser, which is lenient about structure).
   For the Phase 4 files these static checks were also run: every named argument in a widget call matches the widget's
   constructor, every relative import exists, and every database function, table, view, permission and provider the new
   code uses exists. None of this replaces a compiler: expect a few analyzer fixes on the first `flutter analyze`. Run:
   `flutter pub get`, `flutter analyze`, `flutter test`, then try each screen on a device. `test/phase3_test.dart`,
-  `test/phase3_complete_test.dart` and `test/phase4_test.dart` have **not been run**.
+  `test/phase3_complete_test.dart`, `test/phase4_test.dart` and `test/commission_pos_test.dart` have **not been run**.
 - The Edge Function `send-messages`, direct thermal printing, file upload and the camera and file pickers were **never run
   against a real provider, device or printer**.
 
@@ -283,9 +283,116 @@ Database tested. Every screen is written, including the POS checkout, the exchan
 - The daily job (`app.daily_programs_all()`) is scheduled at 00:10 UTC only if pg_cron is switched on. Otherwise a manager
   can run it from the loyalty rules sheet.
 
-### Decisions already given, not built yet (separate tasks)
-- Late fee on overdue installments: the owner enters rate, grace days and cap in settings (not hardcoded).
-- pg_cron jobs for recurring expenses and alert checks.
+### Decisions already given
+- Late fee on overdue installments (rate, grace days and cap from settings) and the pg_cron jobs: built in the gap pass below.
+
+## Gap pass - features that were missing from the plan: DATABASE DONE AND TESTED, APP SCREENS WRITTEN (not compiled)
+
+This pass built what was still missing against the feature plan (parts 9.2, 10.1, 10.4, 20.4 and 24), the pg_cron jobs and push.
+
+| Item | Database | App |
+|------|----------|-----|
+| Variable products (size, colour, model) | DONE and tested | UI WRITTEN |
+| Reserved stock (hold for a customer; sales respect it) | DONE and tested | UI WRITTEN |
+| Maximum stock and the stock availability list | DONE and tested | UI WRITTEN |
+| Reorder suggestions and draft purchase orders (this is also the plan's "purchase suggestion") | DONE and tested | UI WRITTEN |
+| Automatic late fee (rate, grace days, cap from settings), collection, waiver, report | DONE and tested | UI WRITTEN |
+| Scheduled jobs: recurring expenses, alerts, late fees, held stock, loyalty (pg_cron) | DONE and tested (the jobs); pg_cron needs the extension switched on | UI WRITTEN (status and run-now page) |
+| Customer credit limit and credit approval | DONE and tested | UI WRITTEN (customer profile, POS approval) |
+| Sales commission (rules, earned when the customer pays, returns, voids, reversed payments, payout) | DONE and tested | UI WRITTEN |
+| POS salesperson picker and "credit left" line | DONE and tested (the salesperson reaches the sale and earns the commission) | UI WRITTEN |
+| Customer portal (link, public page) | DONE and tested | UI WRITTEN |
+| Online payment link (create, claim, confirm, gateway settle) | DONE and tested | UI WRITTEN |
+| E-commerce channel (API key, catalogue with live stock, order import) | DONE and tested | UI WRITTEN |
+| Accounting export (account codes, balanced vouchers, CSV, Excel, PDF) | DONE and tested | UI WRITTEN |
+| Push notifications | DONE and tested (who gets which push) | CODE WRITTEN, needs a Firebase project, never run |
+| Edge Functions `payment-webhook`, `ecommerce-api`, `send-push` | n/a | CODE WRITTEN, never run (no Deno here) |
+
+### Gap pass test suites (run with `run_dhaka.py`)
+`scenario_gap_a.py` (60: variants, reservations, availability, reorder), `scenario_gap_b.py` (51: credit limit and approval,
+commission, reservations used up by a sale), `scenario_gap_c.py` (61: late fees, scheduled jobs), `scenario_gap_d.py` (124: portal,
+payment links, shop channel, accounting vouchers, push targets, tenant isolation, anonymous access) and
+`scenario_commission_payment.py` (65: commission earned on payment, see below).
+One older expectation was changed on purpose: `scenario_phase3_tools.py` now expects 16 alert types (the new `payment_claim`).
+
+### What changed in older code
+- Layers, not rewrites: `create_sale`, `void_sale` and `create_sales_return` have one more thin layer in front (the Phase 4 versions are
+  now `app.create_sale_programs`, `app.void_sale_programs` and `app.create_sales_return_programs`). The layer checks the credit limit,
+  uses up the buyer's reservations and records commission.
+- Commission follows payment (migration 0036): `app.accrue_commission`, `app.reverse_commission_for_return` and
+  `app.reverse_commission_for_void` were replaced by thin versions with the same names and arguments, so the sale, return and void
+  layers did not change. A trigger on `sales` keeps the commission in line with what has been paid. `public.commission_summary` keeps
+  its columns (earned is now what was booked as earned, returned is what was taken back).
+- Two text patches that fail loudly if the text is not found: the stock check inside `create_sale` counts stock reserved for other
+  customers, and two Phase 3 approval functions accept the new type `credit_limit`. One alert type (`payment_claim`) was added to
+  `app.event_default`.
+- The customer ledger entry type list gained `late_fee` (and keeps `finance_charge`; an early version of this pass dropped it, a
+  service-charge installment sale caught it, and a test now guards it).
+- App: the product query has a `sellable` flag (selling and buying screens leave out the variable parent), the product form has a
+  Maximum stock field and sends variable parents to their own editor, the inventory page has an Availability tab, the approval guard
+  can ask for a credit approval, the plan, invoice and customer screens have the new link and fee sections.
+- Dark mode was removed: you asked for light only, and the app still offered Light, Dark and System. The app is now always light.
+
+### Things to know
+- Variants are ordinary products named like "Polo Shirt - M / Red". The POS lists each variant as its own tile; there is no
+  size-and-colour picker grid yet. CSV import does not create variants.
+- Reserved stock is enforced when selling (including exchanges and online orders), not when moving stock or adjusting it.
+- A late fee is charged to the customer account, collected on its own receipt, and reported in the late fee report. It is not in the
+  profit and loss statement. The fee base is the unpaid part of the installment when the fee is charged.
+- Credit limit means the total a customer may owe (credit sales, installments, late fees). It applies to installment sales as well.
+  The POS shows a "Credit left" line once a customer is chosen (cart and checkout), turns amber when the part of the sale that goes on
+  credit is above what is left, and still offers an approval request when the sale is refused.
+- Commission is earned when the customer pays. The most a sale can earn is kept when it is rung up (the rate and basis of each line).
+  What has been earned so far is that amount, after returns, times the share of the sale that has been paid: one minus what is
+  still due divided by what the customer owes on the sale (total plus installment service charge, less returns). A sale paid in
+  full earns everything at once; a credit sale earns nothing until money comes in; a part payment earns a part. This covers the
+  payment at the counter, customer payments, installment collections and the down payment.
+- A reversed payment takes its share back as a `correction` entry; a return or void takes its share back as `return` or `void`. A
+  return that is set against the due keeps the same paid share of what is left. Commission that was already paid out is never
+  changed: a later take-back shows as a negative open amount and is netted in the next payout (a payout is refused while the
+  balance is not above zero).
+- Sales that were booked before this change earned their whole commission at the sale. Migration 0036 moves them over: an unpaid
+  sale gets a `correction` entry taking the commission back until the customer pays. If some of it was already paid out, the open
+  amount can show negative until later payments make up for it.
+- "Waiting for payment" on the Commission page is commission on open sales that is not earned yet. It is not limited by the date
+  range. A person without `commission.view` sees only their own figures.
+- Paying it out records an expense called "Sales commission". The sale is credited to whoever rings it up unless a salesperson is
+  chosen at the POS; any person who can use the POS can choose any active team member. Someone who is not an active team member
+  earns nothing.
+- A late fee is not commission and is not part of any commission.
+- The accounting export lists what it does not cover (stock adjustments, transfers, account transfers, opening balances, gift cards,
+  loyalty points, register differences, voided documents). See `docs/INTEGRATIONS.md`.
+- Settings are owner-only (`settings.manage`): late fee, scheduled jobs. Integrations need `integrations.manage` (owner by default).
+- Setup for gateways, the shop API, push and pg_cron: `docs/INTEGRATIONS.md` and `docs/PUSH_SETUP.md`.
+
+### Test on a device first
+- Make a variable product with two options, buy one variant, sell it, and look at the Availability tab.
+- Reserve stock for a customer, then try to sell it to someone else (it must be refused) and to that customer (it must work).
+- Switch the late fee on with a small rate, backdate an installment, press "Check for late fees now", then collect and waive one.
+- Set a credit limit, sell above it as a cashier (approval request), approve as a manager, sell again.
+- Create a portal link and a payment link and open both in a private browser window without signing in.
+- Make a commission rule, sell on credit with a salesperson chosen at the POS, and check the Commission page shows it as waiting for
+  payment; then collect part of the money and see the commission rise by the same share, and reverse that payment to see it fall.
+- Choose a customer with a credit limit at the POS and check the "Credit left" line in the cart and again at checkout, including the
+  amber warning when the sale goes above what is left.
+- Pass `flutter pub get` first: `firebase_core` and `firebase_messaging` were added to `pubspec.yaml`. If push is not wanted yet, leave
+  `PUSH_ENABLED` off and the app never touches Firebase.
+
+### Decisions given
+- Commission is earned when the customer pays (not at the sale): built, migration 0036.
+- Late fee income stays out of the profit and loss statement and in its own report: no change.
+- The POS gets a salesperson picker and a "credit left" line: built.
+
+## Database migrations added in the gap pass
+| File | What it holds |
+|------|---------------|
+| 0030_gap_inventory.sql | New permissions, variable products and variants, reserved stock, availability, reorder suggestions |
+| 0031_gap_credit_commission.sql | Credit limit and approval, commission rules, accrual and payout, the sale layer |
+| 0032_gap_late_fee_jobs.sql | Late fee settings, charging, collection, waiver, report; scheduled jobs and the pg_cron schedule |
+| 0033_gap_portal_paylinks.sql | Customer portal links, online payment links, gateway settle, integration secrets |
+| 0034_gap_integrations.sql | Sales channels and order import, accounting export, push targets |
+| 0035_gap_grants.sql | Function privileges (what anonymous visitors, signed-in staff and the service role may run) |
+| 0036_commission_on_payment.sql | Commission follows payment: basis table, share paid, sync function and trigger on sales, pending figures, move of older commission |
 
 ## Database migrations added in Phase 2
 | File | Content |

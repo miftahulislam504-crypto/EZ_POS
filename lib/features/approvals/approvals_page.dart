@@ -81,7 +81,7 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
           children: [
             Row(
               children: [
-                Expanded(child: Text(approvalTypes[r.type] ?? r.type, style: context.text.labelMedium?.copyWith(color: c.textMuted, fontWeight: FontWeight.w800))),
+                Expanded(child: Text(approvalTypeLabel(r.type), style: context.text.labelMedium?.copyWith(color: c.textMuted, fontWeight: FontWeight.w800))),
                 StatusPill(label, tone: tone, dense: true),
               ],
             ),

@@ -12,6 +12,7 @@ import '../../core/widgets/feedback.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 import '../installments/installments_data.dart';
+import '../paylinks/link_widgets.dart';
 import '../installments/plan_card.dart';
 import '../pos/pos_controller.dart';
 import '../sales/sales_data.dart';
@@ -303,6 +304,8 @@ class _DetailsTab extends ConsumerWidget {
             ],
           ),
         ),
+        CreditSection(customerId: customer.id),
+        CustomerLinksSection(customerId: customer.id, customerName: customer.name, phone: customer.phone, balance: customer.balance),
         if (user.can(Perm.customersDocuments)) ...[
           const SizedBox(height: 16),
           AttachmentsSection(

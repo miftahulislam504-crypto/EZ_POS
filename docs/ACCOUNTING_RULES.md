@@ -224,3 +224,18 @@ the warranty cost; labour is waived. Parts leave stock when the ticket is billed
 An order is a promise, not a purchase: stock and supplier balance change only when goods are received, and receiving goes
 through `create_purchase`. Receiving more or less than ordered is recorded on the order.
 
+
+## Gap pass rules
+
+### Sales commission (earned when the customer pays)
+- A sale keeps, when it is rung up, the most it can earn: the rate and basis of each line from the commission rule that applied.
+- What has been earned so far = what the sale can earn after returns x the share of the sale that has been paid. The share is
+  1 - (still due / what the customer owes on the sale). What the customer owes is the total plus the installment service charge,
+  less goods returned. A voided sale has no share.
+- Each change is booked as one signed entry for the difference: `collection` (earned as money comes in), `return`, `void`, or
+  `correction` (a payment was reversed). Entries of type `sale` were written before this rule and are kept.
+- The booking runs from a trigger on `sales` whenever paid, due, returned, status, finance charge or total changes, so every way
+  of being paid is covered and running it twice writes nothing the second time.
+- Paid-out commission is never changed. A later take-back shows as a negative open amount, netted in the next payout.
+- Commission is a cost of the sale only when it is paid out: the payout is an expense called "Sales commission". Late fees do not
+  earn commission and are not in the profit and loss statement.

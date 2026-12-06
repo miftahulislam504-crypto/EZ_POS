@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' hide Category;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -224,7 +224,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     final cart = ref.watch(cartProvider);
     final held = ref.watch(heldCartsProvider);
     final categories = ref.watch(categoriesProvider).valueOrNull ?? const <Category>[];
-    final products = ref.watch(productsProvider((search: _q, categoryId: _categoryId, limit: 150, includeInactive: false)));
+    final products = ref.watch(productsProvider((search: _q, categoryId: _categoryId, limit: 150, includeInactive: false, sellable: true)));
 
     final browser = Column(
       children: [

@@ -54,6 +54,8 @@ class ApprovalHelper {
     double amount = 0,
     String? reason,
     void Function(Object error)? onError,
+    // Other approval types the database may ask for during the same action (for example a credit limit), keyed by type.
+    Map<String, ({String summary, String? entityType, String? entityId})> alternatives = const {},
   }) async {
     final approvalId = await findApproved(ref, type, entityId: entityId, amount: amount);
     try {
@@ -64,7 +66,12 @@ class ApprovalHelper {
       if (!context.mounted) return false;
       if (isApprovalRequired(e)) {
         final info = approvalInfo(e);
-        await offerRequest(context, ref, type: type, summary: summary, amount: info?.amount ?? amount, entityType: entityType, entityId: entityId, reason: reason);
+        final alt = info == null ? null : alternatives[info.type];
+        if (info != null && alt != null) {
+          await offerRequest(context, ref, type: info.type, summary: alt.summary, amount: info.amount, entityType: alt.entityType, entityId: alt.entityId, reason: reason);
+        } else {
+          await offerRequest(context, ref, type: type, summary: summary, amount: info?.amount ?? amount, entityType: entityType, entityId: entityId, reason: reason);
+        }
       } else if (onError != null) {
         onError(e);
       } else {
@@ -135,7 +142,7 @@ class _RequestSheetState extends State<_RequestSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('${approvalTypes[widget.type] ?? 'This action'} needs a manager\'s approval before it can go ahead.'),
+        Text('${approvalTypeLabel(widget.type)} needs a manager\'s approval before it can go ahead.'),
         const SizedBox(height: 10),
         Text(widget.summary, style: const TextStyle(fontWeight: FontWeight.w800)),
         if (widget.amount > 0) Text(isPercent ? '${Fmt.qty(widget.amount)} percent' : Fmt.money(widget.amount)),

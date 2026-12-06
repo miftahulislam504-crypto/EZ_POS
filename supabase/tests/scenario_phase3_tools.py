@@ -64,7 +64,7 @@ su(); q("update customers set reminders_enabled = false where id=%s", (c3,)); as
 
 # ------------------------------------------------------------- alert settings
 st = fn("get_notification_settings")
-chk("fifteen alert types", len(st), 15)
+chk("sixteen alert types (payment_claim was added in the gap pass)", len(st), 16)
 chk("new sale alert is off by default", {r['event_type']: r for r in st}['sale_created']['enabled'], False)
 as_user(cashier)
 expect_err("cashier cannot read alert settings", fn, "get_notification_settings", contains="permission")

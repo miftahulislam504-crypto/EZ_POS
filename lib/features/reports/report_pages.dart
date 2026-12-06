@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/data/providers.dart';
-import '../../core/errors.dart';
 import '../../core/export/report_export.dart';
 import '../../core/models/app_user.dart';
 import '../../core/theme/app_colors.dart';
@@ -966,6 +965,7 @@ class ReportsHubPage extends ConsumerWidget {
             tile('Daily sales and stock value', 'The Phase 1 daily sheet and stock valuation', Icons.today_outlined, '/reports'),
             tile('Sales reports', 'By day, week, month, year, product, category, brand, customer, cashier, branch, payment method', Icons.bar_chart_rounded, '/reports/sales'),
             tile('Discount report', 'Every discounted invoice and who gave it', Icons.percent_rounded, '/reports/discounts'),
+            tile('Late fee report', 'Late fees charged, collected, waived and open', Icons.timer_outlined, '/reports/late-fees'),
             tile('Tax and VAT', 'Tax collected and returned by rate', Icons.receipt_long_outlined, '/reports/tax'),
             tile('Returns and refunds', 'Returns, refunds and credits', Icons.assignment_return_outlined, '/reports/returns'),
             tile('Top customers', 'Who buys the most, and what they owe', Icons.emoji_events_outlined, '/reports/top-customers'),

@@ -38,7 +38,7 @@ class _ProductsTabState extends ConsumerState<ProductsTab> {
     super.dispose();
   }
 
-  ProductQuery get _query => (search: _q, categoryId: _categoryId, limit: _limit, includeInactive: _showInactive);
+  ProductQuery get _query => (search: _q, categoryId: _categoryId, limit: _limit, includeInactive: _showInactive, sellable: false);
 
   Future<void> _scan() async {
     final code = await scanBarcode(context);
@@ -90,12 +90,14 @@ class _ProductsTabState extends ConsumerState<ProductsTab> {
                     if (v == 'catalog') context.push('/settings/catalog');
                     if (v == 'labels') context.push('/products/labels');
                     if (v == 'bundle') context.push('/bundles/new');
+                    if (v == 'variable') context.push('/products/variable/new');
                   },
                   itemBuilder: (_) => [
                     CheckedPopupMenuItem(value: 'inactive', checked: _showInactive, child: const Text('Show inactive')),
                     const PopupMenuItem(value: 'catalog', child: Text('Categories, brands and units')),
                     const PopupMenuItem(value: 'labels', child: Text('Print barcode labels')),
                     if (user.can(Perm.productsManage)) const PopupMenuItem(value: 'bundle', child: Text('New bundle')),
+                    if (user.can(Perm.productsManage)) const PopupMenuItem(value: 'variable', child: Text('New product with sizes or colours')),
                   ],
                 ),
               ],
@@ -301,7 +303,7 @@ Future<void> showProductSheet(BuildContext context, WidgetRef ref, Product p) {
             if (user.can(Perm.productsManage))
               AppButton('Edit', icon: Icons.edit_outlined, dense: true, onPressed: () {
                 Navigator.pop(ctx);
-                context.push(p.productType == 'combo' ? '/bundles/${p.id}' : '/products/${p.id}/edit');
+                context.push(p.productType == 'combo' ? '/bundles/${p.id}' : p.isVariableParent ? '/products/variable/${p.id}' : '/products/${p.id}/edit');
               }),
             if (user.can(Perm.inventoryAdjust) && p.trackStock)
               AppButton('Adjust stock', icon: Icons.tune_rounded, dense: true, kind: ButtonKind.secondary, onPressed: () {

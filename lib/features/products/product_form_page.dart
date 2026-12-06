@@ -38,7 +38,19 @@ class ProductFormPage extends ConsumerWidget {
     return product.when(
       data: (p) => p == null
           ? const Scaffold(body: EmptyState(icon: Icons.search_off_rounded, title: 'Product not found'))
-          : p.productType == 'combo'
+          : p.isVariableParent
+              // a variable product has its own editor: saving it here would turn it into an ordinary product
+              ? Scaffold(
+                  appBar: AppBar(title: const Text('Variable product')),
+                  body: EmptyState(
+                    icon: Icons.style_outlined,
+                    title: 'This product has variants',
+                    message: 'Sizes, colours and models are edited together.',
+                    actionLabel: 'Open variants',
+                    onAction: () => context.replace('/products/variable/${p.id}'),
+                  ),
+                )
+              : p.productType == 'combo'
               // a bundle has its own editor: saving it here would turn it into an ordinary product
               ? Scaffold(
                   appBar: AppBar(title: const Text('Bundle')),
@@ -84,6 +96,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
   late final TextEditingController _warranty;
   late final TextEditingController _description;
   late final TextEditingController _lowStock;
+  late final TextEditingController _maxStock;
   final _openingStock = TextEditingController();
 
   String? _categoryId;
@@ -119,6 +132,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
     _warranty = TextEditingController(text: p?.warrantyMonths?.toString() ?? '');
     _description = TextEditingController(text: p?.description ?? '');
     _lowStock = TextEditingController(text: numText(p?.lowStockLimit));
+    _maxStock = TextEditingController(text: numText(p?.maxStockLimit));
     _categoryId = p?.categoryId;
     _brandId = p?.brandId;
     _unitId = p?.unitId;
@@ -131,7 +145,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _sku, _barcode, _model, _purchase, _selling, _wholesale, _minPrice, _maxDiscount, _tax, _warranty, _description, _lowStock, _openingStock]) {
+    for (final c in [_name, _sku, _barcode, _model, _purchase, _selling, _wholesale, _minPrice, _maxDiscount, _tax, _warranty, _description, _lowStock, _maxStock, _openingStock]) {
       c.dispose();
     }
     super.dispose();
@@ -229,6 +243,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
         'image_url': imageUrl,
         'supplier_id': _supplierId,
         'low_stock_limit': _trackStock ? Fmt.parse(_lowStock.text) : 0,
+        'max_stock_limit': _trackStock && _maxStock.text.trim().isNotEmpty ? Fmt.parse(_maxStock.text) : null,
         'is_active': _isActive,
       };
       final id = await repo.save(data, id: widget.product?.id);
@@ -383,11 +398,11 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,3}\.?\d{0,2}'))],
             validator: (v) => Fmt.parse(v) > 100 ? 'Limit cannot exceed 100%' : null,
           ),
-          if (widget.product != null && ref.watch(currentUserProvider).can(Perm.pricingManage))
+          if (widget.productId != null && ref.watch(currentUserProvider).can(Perm.pricingManage))
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: () => context.push('/products/${widget.product!.id}/prices'),
+                onPressed: () => context.push('/products/${widget.productId}/prices'),
                 icon: const Icon(Icons.sell_outlined, size: 18),
                 label: const Text('Branch and promotional prices'),
               ),
@@ -453,16 +468,24 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
                 hint: '0 = off',
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
               ),
-              if (!_isEdit && _tracking == 'none')
-                AppTextField(
-                  controller: _openingStock,
-                  label: 'Opening stock',
-                  hint: '0',
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                )
-              else
-                const SizedBox.shrink(),
+              AppTextField(
+                controller: _maxStock,
+                label: 'Maximum stock',
+                hint: 'Empty = no limit',
+                helper: 'Stock above this is flagged as too much',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              ),
             ]),
+          if (_trackStock && !_isEdit && _tracking == 'none')
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: AppTextField(
+                controller: _openingStock,
+                label: 'Opening stock',
+                hint: '0',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              ),
+            ),
         ]),
         FormSection('More details', children: [
           PickerField<String>(

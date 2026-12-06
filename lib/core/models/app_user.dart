@@ -70,6 +70,16 @@ class Perm {
   static const crmView = 'crm.view';
   static const crmManage = 'crm.manage';
   static const crmCampaigns = 'crm.campaigns';
+  static const inventoryReserve = 'inventory.reserve';
+  static const latefeesView = 'latefees.view';
+  static const latefeesManage = 'latefees.manage';
+  static const creditOverride = 'credit.override';
+  static const commissionView = 'commission.view';
+  static const commissionManage = 'commission.manage';
+  static const portalManage = 'portal.manage';
+  static const paylinksManage = 'paylinks.manage';
+  static const integrationsManage = 'integrations.manage';
+  static const accountingExport = 'accounting.export';
 
   /// Grouped for the role editor: group title -> (key, label).
   static const Map<String, List<(String, String)>> groups = {
@@ -120,6 +130,7 @@ class Perm {
       (transfersView, 'View stock transfers'),
       (transfersManage, 'Create, send and receive transfers'),
       (inventoryCount, 'Do physical stock counts'),
+      (inventoryReserve, 'Reserve stock for customers and release reservations'),
       (purchasesReturn, 'Return goods to suppliers'),
     ],
     'Cash and accounts': [
@@ -162,6 +173,19 @@ class Perm {
       (crmView, 'View customer insight and segments'),
       (crmManage, 'Add notes, tags and tasks, and save segments'),
       (crmCampaigns, 'Send campaigns to customer segments'),
+    ],
+    'Credit, late fees and commission': [
+      (creditOverride, 'Set customer credit limits and sell above a limit without asking'),
+      (latefeesView, 'See installment late fees'),
+      (latefeesManage, 'Waive late fees and exempt plans'),
+      (commissionView, 'See everyone\'s sales commission'),
+      (commissionManage, 'Set commission rules and pay commission out'),
+    ],
+    'Customer links and integrations': [
+      (portalManage, 'Create customer portal links'),
+      (paylinksManage, 'Create online payment links and confirm payments'),
+      (integrationsManage, 'Manage shop channels, online payment settings and accounting accounts'),
+      (accountingExport, 'Export vouchers for the accounting system'),
     ],
     'Administration': [
       (settingsManage, 'Change business settings'),

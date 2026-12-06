@@ -24,6 +24,7 @@ import '../marketing/marketing_data.dart';
 import '../sales/invoice_doc.dart';
 import '../sales/sales_data.dart';
 import 'customer_picker.dart';
+import 'pos_sale_extras.dart';
 import 'pos_controller.dart';
 import 'program_preview.dart';
 import '../approvals/approval_helper.dart';
@@ -274,7 +275,7 @@ class _CheckoutFormState extends ConsumerState<_CheckoutForm> {
       }
       if (fresh.totalC != shownC) {
         setState(() {
-          _error = 'The total is now ${Fmt.money(Cents.toDouble(fresh!.totalC))}. An offer, price or stock changed. Check the payment amounts and complete the sale again.';
+          _error = 'The total is now ${Fmt.money(fresh!.total)}. An offer, price or stock changed. Check the payment amounts and complete the sale again.';
           _saving = false;
         });
         return;
@@ -294,11 +295,17 @@ class _CheckoutFormState extends ConsumerState<_CheckoutForm> {
       summary: 'Discount on a sale of ${Fmt.money(shownTotal)}',
       amount: discountPct,
       onError: (e) => setState(() => _error = friendlyError(e)),
+      // selling on credit above the customer's limit asks for its own approval
+      alternatives: cart.customer == null
+          ? const {}
+          : {'credit_limit': (summary: 'Credit sale to ${cart.customer!.name} above the credit limit', entityType: 'customer', entityId: cart.customer!.id)},
       action: (approvalId) async {
+        final creditApprovalId = cart.customer != null && dueC > 0 ? await ApprovalHelper.findApproved(ref, 'credit_limit', entityId: cart.customer!.id) : null;
         final payload = {
           ...cart.toPayload(payments: calc.payments, clientRef: _clientRef, listPrices: listPrices),
           'branch_id': user.branchId,
           if (approvalId != null) 'approval_id': approvalId,
+          if (creditApprovalId != null) 'credit_approval_id': creditApprovalId,
         };
         if (_installment) {
           res = await ref.read(installmentsRepoProvider).createSale({...payload, 'installment': _setup!.toPayload()});
@@ -595,6 +602,10 @@ class _CheckoutFormState extends ConsumerState<_CheckoutForm> {
         if (calc.change > 0) InfoRow('Change to return', Fmt.money(Cents.toDouble(calc.change)), bold: true, valueColor: c.success),
         if (dueC > 0)
           InfoRow(_installment ? 'To finance' : 'Due (credit)', Fmt.money(Cents.toDouble(dueC)), bold: true, valueColor: c.danger),
+        if (cart.customer != null) ...[
+          const SizedBox(height: 8),
+          CreditLeftLine(customerId: cart.customer!.id, saleDue: Cents.toDouble(dueC > 0 ? dueC : 0), refreshOnOpen: true),
+        ],
         if (_installment && dueC > 0) ...[
           const SizedBox(height: 10),
           AppCard(

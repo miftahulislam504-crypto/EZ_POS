@@ -115,6 +115,8 @@ class CartState {
     this.note = '',
     this.couponCodes = const [],
     this.redeemPoints = 0,
+    this.salespersonId,
+    this.salespersonName,
   });
 
   final List<CartLine> lines;
@@ -128,6 +130,10 @@ class CartState {
   /// Loyalty points the customer spends on this bill. Needs a customer.
   final int redeemPoints;
 
+  /// The team member credited with this sale (for commission). Empty means the person ringing it up.
+  final String? salespersonId;
+  final String? salespersonName;
+
   bool get isEmpty => lines.isEmpty;
   int get itemCount => lines.length;
   double get quantity => lines.fold(0, (s, l) => s + l.qty);
@@ -140,6 +146,9 @@ class CartState {
     String? note,
     List<String>? couponCodes,
     int? redeemPoints,
+    String? salespersonId,
+    String? salespersonName,
+    bool clearSalesperson = false,
   }) =>
       CartState(
         lines: lines ?? this.lines,
@@ -149,6 +158,8 @@ class CartState {
         couponCodes: couponCodes ?? this.couponCodes,
         // points belong to one customer, so they go when the customer goes
         redeemPoints: clearCustomer ? 0 : (redeemPoints ?? this.redeemPoints),
+        salespersonId: clearSalesperson ? null : (salespersonId ?? this.salespersonId),
+        salespersonName: clearSalesperson ? null : (salespersonName ?? this.salespersonName),
       );
 
   CartTotals get totals {
@@ -194,6 +205,7 @@ class CartState {
         'client_ref': clientRef,
         if (couponCodes.isNotEmpty) 'coupon_codes': couponCodes,
         if (customer != null && redeemPoints > 0) 'redeem_points': redeemPoints,
+        if (salespersonId != null) 'salesperson_id': salespersonId,
         'items': [
           for (final l in lines)
             {
@@ -366,6 +378,10 @@ class CartNotifier extends Notifier<CartState> {
 
   void setNote(String v) => state = state.copyWith(note: v);
 
+  /// Credits the sale to another team member. Null goes back to the person ringing it up.
+  void setSalesperson(String? id, String? name) =>
+      state = id == null ? state.copyWith(clearSalesperson: true) : state.copyWith(salespersonId: id, salespersonName: name);
+
   void clear() => state = const CartState();
 
   void restore(CartState s) => state = s;
@@ -392,6 +408,8 @@ class HeldCart {
         'note': cart.note,
         'coupon_codes': cart.couponCodes,
         'redeem_points': cart.redeemPoints,
+        'salesperson_id': cart.salespersonId,
+        'salesperson_name': cart.salespersonName,
       };
 
   factory HeldCart.fromJson(Map<String, dynamic> j) => HeldCart(
@@ -405,6 +423,8 @@ class HeldCart {
           note: (j['note'] as String?) ?? '',
           couponCodes: [for (final c in (j['coupon_codes'] as List? ?? const [])) c.toString()],
           redeemPoints: intOf(j['redeem_points']),
+          salespersonId: j['salesperson_id'] as String?,
+          salespersonName: j['salesperson_name'] as String?,
         ),
       );
 }

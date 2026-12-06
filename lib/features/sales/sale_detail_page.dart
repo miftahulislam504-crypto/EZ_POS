@@ -18,6 +18,7 @@ import '../customers/customers_data.dart';
 import '../customers/party_widgets.dart';
 import 'invoice_doc.dart';
 import '../installments/installments_data.dart';
+import '../paylinks/link_widgets.dart';
 import 'sales_data.dart';
 import '../approvals/approval_helper.dart';
 
@@ -238,6 +239,8 @@ class SaleDetailPage extends ConsumerWidget {
                         openItems: [OpenItem(id: r.id, number: r.invoiceNo, date: r.date, total: r.total, due: r.due, ageDays: DateTime.now().difference(r.date).inDays)],
                       );
                     }),
+                  if (canCollect && user.can(Perm.paylinksManage))
+                    AppButton('Payment link', icon: Icons.account_balance_wallet_outlined, kind: ButtonKind.secondary, onPressed: () => showCreatePaymentLink(context, ref, customerId: r.customerId!, customerPhone: r.customerPhone, saleId: r.id, suggestedAmount: r.due)),
                   if (onInstallment && user.can(Perm.installmentsView))
                     AppButton('Installment plan', icon: Icons.event_repeat_rounded, onPressed: () => context.push('/installments/$planId')),
                   if (canExchange) AppButton('Exchange', icon: Icons.swap_horiz_rounded, kind: ButtonKind.secondary, onPressed: () => context.push('/sales/${r.id}/exchange')),

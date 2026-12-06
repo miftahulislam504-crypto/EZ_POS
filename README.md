@@ -3,7 +3,7 @@
 Retail management software for shops: POS billing, customers and dues, suppliers and purchases, inventory, expenses and reports.
 One Flutter codebase for Android, iOS and Web, backed by Supabase (Postgres, Auth, Storage, Edge Functions).
 
-**Current release: Phase 4 - Advanced retail, complete in code** (Phases 1 to 3 are included). The database and all Phase 4 screens are written; the database is tested, the app has not been compiled or run yet (see `Progress.md`, "Verification" and "Test on a device first"). `Progress.md` says what is done and what is not yet compiled or run. See `docs/ROADMAP.md` for every feature in the plan and the phase it ships in.
+**Current release: Phase 4 plus the gap pass, complete in code** (Phases 1 to 3 are included; the gap pass adds variants, reserved stock, late fees, credit limits, commission, customer portal, payment links, shop API, accounting export and push). The database and all Phase 4 screens are written; the database is tested, the app has not been compiled or run yet (see `Progress.md`, "Verification" and "Test on a device first"). `Progress.md` says what is done and what is not yet compiled or run. See `docs/ROADMAP.md` for every feature in the plan and the phase it ships in.
 
 ## What is in Phase 1
 
@@ -19,7 +19,7 @@ One Flutter codebase for Android, iOS and Web, backed by Supabase (Postgres, Aut
 - Sales returns with item condition, refund or credit; void sale with reason
 - Expenses with categories and recurring flag
 - Reports: daily sales and profit, stock valuation
-- Light and dark theme
+- Light theme only (the app never switches to a dark mode)
 
 ## Project layout
 
@@ -33,7 +33,7 @@ supabase/
   migrations/  0001 core, 0002 tables and security, 0003 functions, 0004 reports, 0005 storage
   functions/   create-staff (edge function)
   tests/       SQL scenario tests (Python)
-docs/          ARCHITECTURE.md, ACCOUNTING_RULES.md, ROADMAP.md
+docs/          ARCHITECTURE.md, ACCOUNTING_RULES.md, ROADMAP.md, INTEGRATIONS.md, PUSH_SETUP.md
 tool/          bootstrap.sh
 ```
 
