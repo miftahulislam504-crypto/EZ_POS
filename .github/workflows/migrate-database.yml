@@ -1,0 +1,17 @@
+name: Migrate Database
+
+# Run by hand: Actions tab, Migrate Database, Run workflow.
+# Needs one repository secret, SUPABASE_DB_URL: the Session pooler connection string from Supabase
+# (Project Settings, Database, Connection string, Session pooler) with your database password filled in.
+on:
+  workflow_dispatch:
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply new migrations
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash tool/migrate.sh

@@ -1,6 +1,6 @@
 # EZ POS - Progress
 
-Last updated: 6 Dec 2026. Stack: Flutter (Android, iOS, Web) and Supabase (Postgres, Auth, Storage).
+Last updated: 6 Dec 2026 (first run on a phone). Stack: Flutter (Android, iOS, Web) and Supabase (Postgres, Auth, Storage).
 
 ## How to read this file
 
@@ -26,6 +26,23 @@ A static sweep of all of `lib` found no other missing `go_router` or `errors.dar
 no other `widget.<field>` that its widget class does not declare. The build also prints a WebAssembly dry-run warning from
 the `image` package; it is only a warning and does not stop the normal web build. `flutter analyze` and `flutter test`
 still need to be run on a machine with the Flutter SDK.
+
+## First run on a phone (web build, 6 Dec 2026)
+
+The compiled app was opened on a phone. Two kinds of problem showed up. Both are fixed; nothing else was touched.
+
+| What was seen | Cause | Fix |
+|---------------|-------|-----|
+| Cash register, Installments, Stock transfers, Exchange requests, Message log, Approvals and Notifications all said "Could not find the table or function ... in the schema cache" | The Supabase database only had the Phase 1 files (0001 to 0005), because the old README setup step listed only those. Every table, view and function used by Phases 2 to 4 and the gap pass was missing | `tool/migrate.sh` applies every file in `supabase/migrations/` once, in order, and records what ran; a manual GitHub workflow, `Migrate Database`, runs it. README setup step corrected. New `0037_reload_schema_cache.sql` tells the API to reload |
+| Add customer, Add supplier and every other form showed only the green save button at the top of a blank page | The save bar of `FormScaffold` was wrapped in `ResponsiveCenter`, which uses `Align`. A Scaffold offers its bottom bar the full screen height, so the bar grew to the full height and covered the form | `ResponsiveCenter` has a new `fitHeight` option and the save bar uses it. One change fixes all 22 form screens that use `FormScaffold` |
+
+Checked here: `tool/migrate.sh` was run against a scratch Postgres twice (a database that already had 0001 to 0004, and an empty one).
+After it, every object named in the error screens exists, and a second run applies nothing. New widget test
+`test/form_layout_test.dart` covers the form layout. Not checked here: the Flutter SDK is not available in this environment, so
+`flutter test` and the web build still need to run on your side (the GitHub workflow does the build).
+
+To apply the database files: add the repository secret `SUPABASE_DB_URL` (Session pooler connection string), then Actions,
+`Migrate Database`, Run workflow. Details are in the README, step 2.
 
 ## Verification (be aware of this)
 
@@ -409,6 +426,7 @@ One older expectation was changed on purpose: `scenario_phase3_tools.py` now exp
 | 0034_gap_integrations.sql | Sales channels and order import, accounting export, push targets |
 | 0035_gap_grants.sql | Function privileges (what anonymous visitors, signed-in staff and the service role may run) |
 | 0036_commission_on_payment.sql | Commission follows payment: basis table, share paid, sync function and trigger on sales, pending figures, move of older commission |
+| 0037_reload_schema_cache.sql | Tells the Supabase API to reload its schema cache (run last, so new tables and functions are visible at once) |
 
 ## Database migrations added in Phase 2
 | File | Content |

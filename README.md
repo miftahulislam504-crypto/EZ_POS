@@ -42,7 +42,12 @@ tool/          bootstrap.sh
 ### 1. Supabase
 
 1. Create a project at supabase.com.
-2. Run the migrations in order, either with the Supabase CLI (`supabase db push`) or by pasting each file from `supabase/migrations/` into the SQL editor: `0001` to `0005`.
+2. Apply **every** file in `supabase/migrations/` (`0001` up to the highest number), in order. The app needs all of them; a database that stops at `0005` shows "Could not find the table ... in the schema cache" on most screens. Pick one way:
+   - **Script** (recommended). Copy the Session pooler connection string from Supabase (Project Settings, Database, Connection string) with your database password filled in, then run `DATABASE_URL='...' bash tool/migrate.sh`. Each file runs once, in its own transaction, and is recorded, so you can run it again whenever new files are added. If `0001` to `0005` were already pasted in by hand, they are recorded and skipped.
+   - **GitHub**. Add the repository secret `SUPABASE_DB_URL` with the same connection string, then open Actions, `Migrate Database`, Run workflow.
+   - **Supabase CLI**: `supabase db push`.
+   - **SQL editor**: paste each file in number order, once each. Finish with `notify pgrst, 'reload schema';`.
+   To check, run `select to_regclass('public.register_shifts');` in the SQL editor. It returns the table name when Phase 2 is in place and `null` when it is not.
 3. Authentication, Providers, Email: for the easiest start turn **off** "Confirm email". If you keep it on, new owners must click the confirmation link before signing in.
 4. Deploy the edge function that lets owners create staff accounts:
    ```

@@ -13,11 +13,15 @@ class Breakpoints {
 }
 
 class ResponsiveCenter extends StatelessWidget {
-  const ResponsiveCenter({super.key, required this.child, this.maxWidth = 1200, this.padding});
+  const ResponsiveCenter({super.key, required this.child, this.maxWidth = 1200, this.padding, this.fitHeight = false});
 
   final Widget child;
   final double maxWidth;
   final EdgeInsetsGeometry? padding;
+
+  /// Take only the height the child needs. Use this inside bars that sit above or below a page (a Scaffold bottom bar
+  /// is offered the whole screen height, and an Align would otherwise grow to fill it and cover the page).
+  final bool fitHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +29,7 @@ class ResponsiveCenter extends StatelessWidget {
     if (padding != null) content = Padding(padding: padding!, child: content);
     return Align(
       alignment: Alignment.topCenter,
+      heightFactor: fitHeight ? 1.0 : null,
       child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: content),
     );
   }
@@ -127,6 +132,7 @@ class FormScaffold extends StatelessWidget {
           top: false,
           child: ResponsiveCenter(
             maxWidth: maxWidth,
+            fitHeight: true,
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
             child: Row(
               children: [
