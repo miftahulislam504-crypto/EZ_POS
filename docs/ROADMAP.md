@@ -6,8 +6,8 @@ Status: **Done** = in this release, otherwise the target phase.
 Phase 1 Core POS (done) | Phase 2 Installments and advanced inventory (complete in code, see Progress.md) | Phase 3 Intelligence and multi-branch (complete in code, see Progress.md) | Phase 4 Advanced retail (complete in code, see Progress.md)
 
 A "3" in the tables below means the item belongs to Phase 3. Phase 3 is now written end to end (database tested, screens
-not yet compiled). The one open Phase 3 item is push notifications, which needs your Firebase project. Progress.md lists
-every item with its state.
+not yet compiled). Push notifications and the other items of the gap pass are written too; push needs your Firebase project.
+Progress.md lists every item with its state.
 
 ## 3. Dashboard
 | Feature | Phase |
@@ -170,4 +170,4 @@ In-app alerts, alert settings, customer message queue, templates, quiet hours an
 Rules 1 to 15 are enforced as of Phase 2 (3, 4, 14 installments, 9 purchase return, 15 day closing). Rule 10 approval for corrections beyond void is part of the Phase 3 approval workflow.
 
 ## 24 and Phase 4
-Customer portal, online payment links, e-commerce and accounting integrations, warranty and repair tickets, purchase suggestions, smart insights, credit limits and approval, commissions, loyalty, coupons, gift cards, membership, wholesale price lists, supplier catalogs, CRM: **Phase 3 and 4** as listed in the plan.
+Customer portal, online payment links, e-commerce and accounting integrations, warranty and repair tickets, purchase suggestions, smart insights, credit limits and approval, commissions, loyalty, coupons, gift cards, membership, wholesale price lists, supplier catalogs, CRM: **Phase 3 and 4** as listed in the plan. All of them are written now (Phase 4 and the gap pass); Progress.md lists the state of each.

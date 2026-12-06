@@ -58,8 +58,8 @@ returns, expenses, reports, invoices and PDF. See docs/ROADMAP.md.
 | Dashboard cards and quick actions | DONE | UI WRITTEN |
 | Installment settings (defaults, reminder schedule, templates, agreement terms) | DONE | UI WRITTEN |
 | Void an installment sale (only while nothing is collected) | DONE | existing screen |
-| Automatic SMS or WhatsApp sending through a provider | TODO (Phase 3) | TODO |
-| Automatic late fee charging (policy text only; needs the owner's rate, grace days and cap, see "Decisions for you") | NOT BUILT | n/a |
+| Automatic SMS or WhatsApp sending through a provider | DONE in Phase 3 (message queue, templates; delivery by the `send-messages` Edge Function, untested) | CODE WRITTEN, needs a provider |
+| Automatic late fee charging (rate, grace days and cap from settings) | DONE in the gap pass and tested | UI WRITTEN |
 | Return on an installment sale (unpaid schedule shrinks from the last installment, excess refunded or kept as credit) | DONE | UI WRITTEN |
 | Exchange on an installment sale | DONE | UI WRITTEN |
 | Customer profile: installment plans tab and plan cards | n/a | UI WRITTEN |
@@ -76,7 +76,7 @@ returns, expenses, reports, invoices and PDF. See docs/ROADMAP.md.
 | Adjust stock with numbers or batch (damage, loss, expired) | DONE | UI WRITTEN |
 | Serial and IMEI lookup with full history | DONE | UI WRITTEN |
 | Expiry alerts | DONE | UI WRITTEN |
-| Warranty claims and service tickets | TODO (Phase 4) | TODO |
+| Warranty claims and service tickets | DONE in Phase 4 (service tickets, warranty look-up, billing) | UI WRITTEN |
 
 ### Stock movement
 | Feature | Database | Screen |
@@ -128,15 +128,14 @@ returns, expenses, reports, invoices and PDF. See docs/ROADMAP.md.
 4. Password confirmation: void a sale. Turn it off in Settings > Sales and stock rules > Security to compare.
 
 ### Decisions for you
-- Late fee on overdue installments: say the rate (flat or percent), grace days and an upper limit, and it can be
-  automated. Until then it stays a written policy in the agreement.
+- Late fee on overdue installments: built later, in the gap pass (rate, grace days and cap are set in Settings).
 - Return after the return period: now needs a user with "Approve returns after the return period". Managers have it by
   default; cashiers do not.
 
 ## Phase 3 - Intelligence and multi-branch: COMPLETE (code written, waiting for the first compile and device test)
 
-Every Phase 3 item now has its database side (tested) and its screen (written, not compiled). Push notifications are the
-one exception and need your Firebase project.
+Every Phase 3 item now has its database side (tested) and its screen (written, not compiled). Push notifications were
+written later, in the gap pass, and need your Firebase project.
 
 | Feature | Database | Screen |
 |---------|----------|--------|
@@ -157,7 +156,7 @@ one exception and need your Firebase project.
 | In-app alerts and alert settings | DONE | UI WRITTEN (bell with unread count, notification centre, Alerts settings) |
 | Customer messages: queue, templates, quiet hours, daily limit, installment and due reminders, retry, cancel | DONE | UI WRITTEN (Customer messages settings, Message templates, Message log) |
 | Delivery of SMS, WhatsApp, email | Edge Function written, **untested** | n/a |
-| Push notifications | Device token table and registration only | **TODO**. Needs your Firebase project; not started |
+| Push notifications | Written in the gap pass (who gets which push, tested) | CODE WRITTEN, needs your Firebase project, never run |
 | Recurring expenses (posted automatically when due) | DONE | UI WRITTEN (Recurring expenses page; due items are posted when the app opens) |
 | Bulk import (products, customers, suppliers, price update) with dry run and row errors | DONE | UI WRITTEN (CSV file reader, template download, check then import, problem list) |
 | Export of products, customers, suppliers and all business data in pages | DONE | UI WRITTEN (Import and export, Export tab) |
@@ -186,17 +185,17 @@ one exception and need your Firebase project.
   queue is stored on the device per signed-in person and is sent in order every 30 seconds and when the app opens. If the
   server refuses an item (for example stock ran out, or a manager approval is needed) it stays under "Saved on this device"
   as "Needs attention" with the reason, and is never dropped by itself.
-- **Recurring expenses** have no server scheduler. They are posted when someone with expense rights opens the app, and from
-  the play button on the Recurring expenses page. A scheduled database job (pg_cron) would make this independent of the app.
-- **Alerts** are checked when the notification centre is opened and the bell count refreshes every minute. There is no
-  live push until the push item above is done.
+- **Recurring expenses** had no server scheduler in Phase 3. They are posted when someone with expense rights opens the app, and from
+  the play button on the Recurring expenses page. The gap pass added a scheduled database job (pg_cron) that makes this independent of the app.
+- **Alerts** are checked when the notification centre is opened and the bell count refreshes every minute. Live push was
+  added in the gap pass and needs a Firebase project.
 - **Messages** wait in the Message log until a delivery provider is connected to the `send-messages` Edge Function.
 - **Bulk import** reads CSV (save Excel sheets as CSV UTF-8). Up to 5,000 rows per file. Exports offer CSV and Excel.
 
 ### Decisions for you
-- Push notifications need a Firebase project (google-services files). Say if you want them and send the project details.
-- Late fee on overdue installments is still waiting for your rate, grace days and cap (see Phase 2).
-- Do you want a scheduled database job for recurring expenses and alert checks (pg_cron on Supabase)?
+- Push notifications: written in the gap pass. They need a Firebase project (google-services files).
+- Late fee on overdue installments: built in the gap pass.
+- Scheduled database job for recurring expenses and alert checks: built in the gap pass (pg_cron must be switched on in Supabase).
 
 ## Phase 4 - Advanced retail features: COMPLETE (code written, waiting for the first compile and device test)
 
