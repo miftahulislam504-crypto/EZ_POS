@@ -398,11 +398,11 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,3}\.?\d{0,2}'))],
             validator: (v) => Fmt.parse(v) > 100 ? 'Limit cannot exceed 100%' : null,
           ),
-          if (widget.productId != null && ref.watch(currentUserProvider).can(Perm.pricingManage))
+          if (_isEdit && ref.watch(currentUserProvider).can(Perm.pricingManage))
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: () => context.push('/products/${widget.productId}/prices'),
+                onPressed: () => context.push('/products/${widget.product!.id}/prices'),
                 icon: const Icon(Icons.sell_outlined, size: 18),
                 label: const Text('Branch and promotional prices'),
               ),

@@ -10,6 +10,23 @@ Last updated: 6 Dec 2026. Stack: Flutter (Android, iOS, Web) and Supabase (Postg
 | UI WRITTEN | Screen is written but has not been compiled or run (see "Verification") |
 | TODO | Not started |
 
+## First compile result (GitHub Actions web build, 6 Dec 2026)
+
+The first real compile (`flutter build web`) reported 9 errors in 5 files. All are fixed; nothing else was touched.
+
+| File | Error | Fix |
+|------|-------|-----|
+| `features/inventory/inventory_page.dart` | `context.push` not defined (4 places) | Added the `go_router` import |
+| `features/pos/pos_page.dart` | `Category` imported from both `common_data.dart` and Flutter's foundation library | `foundation.dart` import now `hide Category` |
+| `features/products/product_form_page.dart` | `widget.productId` does not exist on `_ProductForm` (2 places) | Uses `_isEdit` and `widget.product!.id` |
+| `features/reports/report_pages.dart` | `friendlyError` not defined | Added the `core/errors.dart` import |
+| `features/pos/checkout_sheet.dart` | `ProgramPreview` has no `total` | Uses `Cents.toDouble(fresh!.totalC)`, the same conversion `CartPricing.total` uses |
+
+A static sweep of all of `lib` found no other missing `go_router` or `errors.dart` imports, no other `Category` clash and
+no other `widget.<field>` that its widget class does not declare. The build also prints a WebAssembly dry-run warning from
+the `image` package; it is only a warning and does not stop the normal web build. `flutter analyze` and `flutter test`
+still need to be run on a machine with the Flutter SDK.
+
 ## Verification (be aware of this)
 
 - Database: all migrations (0001 to 0036) apply on a clean PostgreSQL 16. Thirteen scenario suites pass with no failures

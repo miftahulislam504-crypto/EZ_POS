@@ -275,7 +275,7 @@ class _CheckoutFormState extends ConsumerState<_CheckoutForm> {
       }
       if (fresh.totalC != shownC) {
         setState(() {
-          _error = 'The total is now ${Fmt.money(fresh!.total)}. An offer, price or stock changed. Check the payment amounts and complete the sale again.';
+          _error = 'The total is now ${Fmt.money(Cents.toDouble(fresh!.totalC))}. An offer, price or stock changed. Check the payment amounts and complete the sale again.';
           _saving = false;
         });
         return;
