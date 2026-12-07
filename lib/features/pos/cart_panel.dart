@@ -7,7 +7,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/feedback.dart';
-import '../../core/widgets/glass.dart';
 import '../../core/widgets/inputs.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
@@ -50,7 +49,7 @@ class CartPanel extends ConsumerWidget {
     }
 
     return Container(
-      color: Glass.surface(context, c.surface, alpha: 0.5),
+      color: c.surface,
       child: Column(
         children: [
           Padding(
@@ -141,7 +140,7 @@ class CartPanel extends ConsumerWidget {
           ),
           const OffersBlock(),
           Container(
-            decoration: BoxDecoration(color: Glass.surface(context, c.surface, alpha: 0.72), border: Border(top: BorderSide(color: GlassScope.of(context) ? Glass.cardEdge : c.border))),
+            decoration: BoxDecoration(color: c.surface, border: Border(top: BorderSide(color: c.border))),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
             child: SafeArea(
               top: false,

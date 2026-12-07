@@ -53,10 +53,7 @@ class AppShell extends ConsumerWidget {
     final wide = Breakpoints.isWide(context);
 
     if (wide) {
-      return Scaffold(
-        backgroundColor: Colors.transparent,
-        body: DesktopFrame(user: user, location: location, child: child),
-      );
+      return Scaffold(body: DesktopFrame(user: user, location: location, child: child));
     }
 
     final mobile = <_Dest>[..._destinations.where((d) => d.mobile && d.allowed(user)), _Dest('More', Icons.grid_view_outlined, Icons.grid_view_rounded, '/more', (_) => true)];

@@ -5,7 +5,6 @@ import '../data/providers.dart';
 import '../data/refresh.dart';
 import '../theme/app_colors.dart';
 import 'feedback.dart';
-import 'glass.dart';
 import 'layout.dart';
 import 'surfaces.dart';
 
@@ -34,7 +33,7 @@ class BranchSwitcher extends ConsumerWidget {
 
     final c = context.colors;
     final fg = inverted ? Colors.white : c.text;
-    final bg = inverted ? c.sidebarActive.withValues(alpha: 0.5) : (GlassScope.of(context) ? Glass.hairline : c.surfaceMuted);
+    final bg = inverted ? c.sidebarActive.withValues(alpha: 0.5) : c.surfaceMuted;
     final canChange = !user.branchRestricted && locations.length > 1;
 
     final pill = Material(

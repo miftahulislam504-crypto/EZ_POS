@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../utils/format.dart';
-import 'glass.dart';
 
 enum Tone { neutral, brand, success, warning, danger, info }
 
@@ -55,22 +54,15 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final glass = GlassScope.of(context);
-    Widget card = Material(
-      color: color ?? (glass ? Glass.cardFill : c.surface),
+    final card = Material(
+      color: color ?? c.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: borderColor ?? (glass ? Glass.cardEdge : c.border)),
+        side: BorderSide(color: borderColor ?? c.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
     );
-    if (glass) {
-      card = DecoratedBox(
-        decoration: const BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(16)), boxShadow: Glass.softShadow),
-        child: card,
-      );
-    }
     return margin == null ? card : Padding(padding: margin!, child: card);
   }
 }

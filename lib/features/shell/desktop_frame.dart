@@ -8,7 +8,6 @@ import '../../core/data/providers.dart';
 import '../../core/models/app_user.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/branch_switcher.dart';
-import '../../core/widgets/glass.dart';
 import '../../core/widgets/surfaces.dart';
 import '../auth/auth_pages.dart';
 import '../notifications/notification_bell.dart';
@@ -16,8 +15,10 @@ import '../sync/offline_banner.dart';
 import 'app_directory.dart';
 import 'command_center.dart';
 
-/// Layout for wide screens. No sidebar: three floating glass capsules sit above the page.
-/// Left is the shop, centre is the navigation island, right is search, location, alerts and the account.
+/// Layout for wide screens. No left sidebar. Three floating capsules sit above the page:
+/// the shop on the left, the navigation island in the centre, search and account on the right.
+/// A slim rail on the right edge holds every tool from the phone's More menu, as icons only.
+/// Colours come from the same [AppColors] the phone uses, so both look alike.
 class DesktopFrame extends ConsumerStatefulWidget {
   const DesktopFrame({super.key, required this.user, required this.location, required this.child});
 
@@ -66,9 +67,43 @@ class _DesktopFrameState extends ConsumerState<DesktopFrame> {
     return Column(
       children: [
         _TopChrome(user: widget.user, location: widget.location, entries: entries, onOpenCommands: _openCommandCenter),
-        Expanded(child: widget.child),
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(child: widget.child),
+              _QuickRail(entries: entries, location: widget.location),
+            ],
+          ),
+        ),
         const OfflineBanner(),
       ],
+    );
+  }
+}
+
+const List<BoxShadow> _floatShadow = [
+  BoxShadow(color: Color.fromRGBO(14, 31, 28, 0.06), blurRadius: 20, offset: Offset(0, 6)),
+];
+
+/// A rounded white capsule with the app's border and a soft shadow. Hosts ink for the buttons inside it.
+class _Capsule extends StatelessWidget {
+  const _Capsule({required this.child, this.padding, this.radius = 28});
+
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), boxShadow: _floatShadow),
+      child: Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius), side: BorderSide(color: c.border)),
+        clipBehavior: Clip.antiAlias,
+        child: padding == null ? child : Padding(padding: padding!, child: child),
+      ),
     );
   }
 }
@@ -128,10 +163,8 @@ class _BrandCapsule extends StatelessWidget {
     final c = context.colors;
     return Tooltip(
       message: 'Home',
-      child: GlassPanel(
-        radius: 28,
+      child: _Capsule(
         child: InkWell(
-          borderRadius: BorderRadius.circular(28),
           onTap: () => context.go('/dashboard'),
           child: SizedBox(
             height: 56,
@@ -165,8 +198,8 @@ class _BrandCapsule extends StatelessWidget {
   }
 }
 
-/// The centre capsule. Icons only; the page you are on grows into a dark pill with its name.
-/// Everything that does not fit here lives behind the last button, in the command centre.
+/// The centre capsule. Icons only; the page you are on grows into a green-tinted pill with its name,
+/// the same selected look as the phone's bottom bar. Everything else is in the rail and the command centre.
 class _NavIsland extends StatelessWidget {
   const _NavIsland({required this.entries, required this.location, required this.onApps});
 
@@ -178,14 +211,13 @@ class _NavIsland extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final items = [for (final p in _pinned) ...entries.where((e) => e.path == p)];
     final here = currentEntryPath(entries, location);
     final onPinned = here != null && items.any((e) => e.path == here);
     final hereEntry = entries.where((e) => e.path == here).firstOrNull;
 
-    return GlassPanel(
-      radius: 28,
-      strong: true,
+    return _Capsule(
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: SizedBox(
         height: 56,
@@ -194,7 +226,7 @@ class _NavIsland extends StatelessWidget {
           children: [
             for (final e in items)
               _IslandItem(icon: e.icon, label: e.label, selected: e.path == here, onTap: () => context.go(e.path)),
-            Container(width: 1, height: 22, margin: const EdgeInsets.symmetric(horizontal: 6), color: Glass.hairline),
+            Container(width: 1, height: 22, margin: const EdgeInsets.symmetric(horizontal: 6), color: c.border),
             _IslandItem(
               icon: Icons.apps_rounded,
               label: onPinned ? 'All apps' : (hereEntry?.label ?? 'All apps'),
@@ -227,13 +259,13 @@ class _IslandItem extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Material(
-          color: selected ? c.sidebar : Colors.transparent,
+          color: selected ? c.primarySoft : Colors.transparent,
           animationDuration: duration,
           borderRadius: BorderRadius.circular(22),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            hoverColor: selected ? const Color.fromRGBO(255, 255, 255, 0.08) : Glass.hairline,
+            hoverColor: c.surfaceMuted,
             child: AnimatedSize(
               duration: duration,
               curve: Curves.easeOutCubic,
@@ -245,10 +277,10 @@ class _IslandItem extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(icon, size: 21, color: selected ? Colors.white : c.text.withValues(alpha: 0.72)),
+                      Icon(icon, size: 22, color: selected ? c.primary : c.textMuted),
                       if (selected) ...[
                         const SizedBox(width: 9),
-                        Text(label, maxLines: 1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13.5)),
+                        Text(label, maxLines: 1, style: TextStyle(color: c.primary, fontWeight: FontWeight.w800, fontSize: 13.5)),
                       ],
                     ],
                   ),
@@ -271,8 +303,7 @@ class _UtilityCapsule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
-      radius: 28,
+    return _Capsule(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: SizedBox(
         height: 56,
@@ -307,7 +338,7 @@ class _SearchButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: 4),
       child: Material(
-        color: Glass.hairline,
+        color: c.surfaceMuted,
         borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -326,8 +357,9 @@ class _SearchButton extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color.fromRGBO(255, 255, 255, 0.85),
+                      color: c.surface,
                       borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: c.border),
                     ),
                     child: Text(hint, style: TextStyle(color: c.textMuted, fontSize: 11, fontWeight: FontWeight.w700)),
                   ),
@@ -352,7 +384,7 @@ class _AccountMenu extends ConsumerWidget {
     return PopupMenuButton<String>(
       tooltip: 'Account',
       offset: const Offset(0, 54),
-      color: Colors.white,
+      color: c.surface,
       elevation: 6,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: c.border)),
       onSelected: (value) {
@@ -382,6 +414,88 @@ class _AccountMenu extends ConsumerWidget {
         ),
       ],
       child: Padding(padding: const EdgeInsets.all(4), child: Avatar(user.fullName, size: 38)),
+    );
+  }
+}
+
+/// The quick rail on the right edge: every tool from the phone's More menu, icons only, top to bottom.
+/// Hover an icon for its name. The page you are on is tinted. It scrolls when the window is short.
+class _QuickRail extends StatelessWidget {
+  const _QuickRail({required this.entries, required this.location});
+
+  /// What the phone shows on its bottom bar. Everything else is a "more" tool.
+  static const _onBottomBar = {'/dashboard', '/pos', '/transactions', '/inventory'};
+
+  final List<AppEntry> entries;
+  final String location;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tools = entries.where((e) => !_onBottomBar.contains(e.path)).toList();
+    if (tools.isEmpty) return const SizedBox.shrink();
+    final here = currentEntryPath(entries, location);
+
+    final children = <Widget>[];
+    for (var i = 0; i < tools.length; i++) {
+      // A thin line between groups keeps 22 identical icons easy to scan.
+      if (i > 0 && tools[i].group != tools[i - 1].group) {
+        children.add(Center(child: Container(width: 24, height: 1, margin: const EdgeInsets.symmetric(vertical: 6), color: c.border)));
+      }
+      children.add(_RailButton(entry: tools[i], selected: tools[i].path == here));
+    }
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 24, 16),
+        child: SizedBox(
+          width: 60,
+          child: _Capsule(
+            radius: 24,
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                children: children,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RailButton extends StatelessWidget {
+  const _RailButton({required this.entry, required this.selected});
+
+  final AppEntry entry;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Tooltip(
+      message: entry.label,
+      waitDuration: const Duration(milliseconds: 350),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Material(
+          color: selected ? c.primarySoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => context.go(entry.path),
+            hoverColor: c.surfaceMuted,
+            child: SizedBox(
+              height: 42,
+              child: Center(child: Icon(entry.icon, size: 22, color: selected ? c.primary : c.textMuted)),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

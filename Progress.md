@@ -44,17 +44,15 @@ After it, every object named in the error screens exists, and a second run appli
 To apply the database files: add the repository secret `SUPABASE_DB_URL` (Session pooler connection string), then Actions,
 `Migrate Database`, Run workflow. Details are in the README, step 2.
 
-## Desktop web layout: glass canvas, no sidebar (7 Dec 2026) - UI WRITTEN, not compiled
+## Desktop web layout: floating header and right-hand tool rail (7 Dec 2026) - UI WRITTEN, not compiled
 
-Phones and narrow windows (under 900 px) are unchanged. At 900 px and wider the sidebar is gone.
+Phones and narrow windows (under 900 px) are unchanged. At 900 px and wider the left sidebar is gone. Colours are the same `AppColors` the phone uses (no separate desktop palette).
 
-- `features/shell/desktop_frame.dart`: three floating glass capsules above the page. Left: shop mark and name. Centre: the navigation island (Home, POS, Transactions, Inventory, Customers, Reports, then All apps). The page you are on grows into a dark pill with its name. Right: search, working location, alerts, account menu.
-- `features/shell/command_center.dart`: one glass sheet that lists every screen by group and filters as you type. Opened by All apps, the search pill, or Ctrl or Cmd + / (Ctrl + K stays with POS search).
-- `features/shell/app_directory.dart`: every screen the person may open, with the same permission checks as `more_page.dart`. If a screen is added to the phone More menu, add it here too.
-- `core/widgets/glass.dart`: `GlassScope`, `AuroraBackdrop`, `GlassPanel`, `Glass` colours. Real blur only on floating chrome and dialogs; cards are translucent without blur.
-- `app.dart` wraps the router in the glass scope and the aurora on wide screens. The widget tree has the same shape at every width, so resizing does not reset the router.
-- `AppCard`, the form save bar, the POS cart panel, wide dialogs (`showAppSheet`) and the location chip pick up the glass look through `GlassScope`. `AppTheme.glass` makes page backgrounds transparent.
-- Full-screen routes (`full(...)` in the router) still open outside the shell, as they did with the sidebar, so they show the aurora and glass cards but not the header capsules.
+- `features/shell/desktop_frame.dart`: three floating capsules above the page. Left: shop mark and name. Centre: the navigation island (Home, POS, Transactions, Inventory, Customers, Reports, then All apps). The page you are on grows into a green-tinted pill with its name, like the phone's bottom bar. Right: search, working location, alerts, account menu.
+- Quick rail on the right edge: every tool from the phone's More menu, icons only, top to bottom, with a thin line between groups. Hover for the name. Scrolls on short windows.
+- `features/shell/command_center.dart`: one sheet that lists every screen by group and filters as you type. Opened by All apps, the search pill, or Ctrl or Cmd + / (Ctrl + K stays with POS search).
+- `features/shell/app_directory.dart`: every screen the person may open, with the same permission checks as `more_page.dart`. The rail shows every entry except the four on the phone's bottom bar. If a screen is added to the phone More menu, add it here too.
+- Full-screen routes (`full(...)` in the router) still open outside the shell, as they did with the sidebar, so they do not show the header or the rail.
 
 ## Verification (be aware of this)
 

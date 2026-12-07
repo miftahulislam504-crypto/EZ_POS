@@ -3,11 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/widgets/glass.dart';
 import '../../core/widgets/surfaces.dart';
 import 'app_directory.dart';
 
-/// Opens the command centre: one glass sheet that lists every screen by group, and filters as you type.
+/// Opens the command centre: one sheet that lists every screen by group, and filters as you type.
 /// Used by the "All apps" button, the search pill and the Ctrl or Cmd + / shortcut.
 Future<void> showCommandCenter(
   BuildContext context, {
@@ -149,11 +148,16 @@ class _CommandCenterState extends State<_CommandCenter> {
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: 880, maxHeight: size.height * 0.78),
-            child: GlassPanel(
-              radius: 30,
-              blur: 30,
-              strong: true,
-              child: Column(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: const [BoxShadow(color: Color.fromRGBO(14, 31, 28, 0.18), blurRadius: 48, offset: Offset(0, 18))],
+              ),
+              child: Material(
+                color: c.surface,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: BorderSide(color: c.border)),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -185,9 +189,10 @@ class _CommandCenterState extends State<_CommandCenter> {
                       ],
                     ),
                   ),
-                  const Divider(height: 1, thickness: 1, color: Glass.hairline),
+                  Divider(height: 1, thickness: 1, color: c.border),
                   Flexible(child: body),
                 ],
+              ),
               ),
             ),
           ),
@@ -209,15 +214,15 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Material(
-      color: Color.fromRGBO(255, 255, 255, current ? 0.95 : 0.5),
+      color: current ? c.primarySoft : c.background,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: current ? c.primary.withValues(alpha: 0.55) : Glass.hairline),
+        side: BorderSide(color: current ? c.primary.withValues(alpha: 0.55) : c.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        hoverColor: const Color.fromRGBO(14, 31, 28, 0.05),
+        hoverColor: c.surfaceMuted,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
           child: Row(
@@ -255,7 +260,7 @@ class _ResultRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Material(
-      color: highlighted ? c.primarySoft.withValues(alpha: 0.9) : Colors.transparent,
+      color: highlighted ? c.primarySoft : Colors.transparent,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
