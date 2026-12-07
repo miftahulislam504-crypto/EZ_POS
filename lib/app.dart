@@ -7,6 +7,8 @@ import 'core/data/providers.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/feedback.dart';
+import 'core/widgets/glass.dart';
+import 'core/widgets/layout.dart';
 
 class EzPosApp extends ConsumerWidget {
   const EzPosApp({super.key});
@@ -31,6 +33,24 @@ class EzPosApp extends ConsumerWidget {
       themeMode: ThemeMode.light,
       scaffoldMessengerKey: rootMessengerKey,
       routerConfig: router,
+      // On wide screens the whole app sits on the glass canvas. The tree has the same shape on every width,
+      // so resizing the window never rebuilds the router or loses what is on screen.
+      builder: (context, child) {
+        final wide = Breakpoints.isWide(context);
+        return GlassScope(
+          enabled: wide,
+          child: Theme(
+            data: wide ? AppTheme.glass : Theme.of(context),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                AuroraBackdrop(visible: wide),
+                child ?? const SizedBox.shrink(),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

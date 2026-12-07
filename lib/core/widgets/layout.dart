@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/providers.dart';
 import '../theme/app_colors.dart';
 import 'buttons.dart';
+import 'glass.dart';
 
 class Breakpoints {
   Breakpoints._();
@@ -127,7 +128,7 @@ class FormScaffold extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: Container(
-        decoration: BoxDecoration(color: c.surface, border: Border(top: BorderSide(color: c.border))),
+        decoration: BoxDecoration(color: Glass.surface(context, c.surface, alpha: 0.72), border: Border(top: BorderSide(color: GlassScope.of(context) ? Glass.cardEdge : c.border))),
         child: SafeArea(
           top: false,
           child: ResponsiveCenter(
@@ -218,11 +219,14 @@ Future<T?> showAppSheet<T>(
   if (Breakpoints.isWide(context)) {
     return showDialog<T>(
       context: context,
+      barrierColor: const Color.fromRGBO(10, 31, 28, 0.28),
       builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         insetPadding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
-          child: frame(ctx),
+          child: GlassPanel(radius: 26, strong: true, child: frame(ctx)),
         ),
       ),
     );

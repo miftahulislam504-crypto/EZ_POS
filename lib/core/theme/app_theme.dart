@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../widgets/glass.dart';
 import 'app_colors.dart';
 
 class AppTheme {
@@ -9,7 +10,11 @@ class AppTheme {
   static ThemeData light() => _build(Brightness.light);
   static ThemeData dark() => _build(Brightness.dark);
 
-  static ThemeData _build(Brightness brightness) {
+  /// The light theme on the desktop glass canvas: transparent page backgrounds so the aurora shows through,
+  /// frosted cards and fields. Only used on wide screens (see app.dart).
+  static final ThemeData glass = _build(Brightness.light, frosted: true);
+
+  static ThemeData _build(Brightness brightness, {bool frosted = false}) {
     final isDark = brightness == Brightness.dark;
     final c = isDark ? AppColors.dark : AppColors.light;
 
@@ -50,7 +55,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: c.background,
+      scaffoldBackgroundColor: frosted ? Colors.transparent : c.background,
       canvasColor: c.surface,
       textTheme: textTheme,
       primaryTextTheme: textTheme,
@@ -59,7 +64,7 @@ class AppTheme {
       visualDensity: VisualDensity.standard,
       dividerTheme: DividerThemeData(color: c.border, thickness: 1, space: 1),
       appBarTheme: AppBarTheme(
-        backgroundColor: c.background,
+        backgroundColor: frosted ? Colors.transparent : c.background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -69,14 +74,14 @@ class AppTheme {
         titleTextStyle: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3),
       ),
       cardTheme: CardThemeData(
-        color: c.surface,
+        color: frosted ? Glass.cardFill : c.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.border)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: frosted ? Glass.cardEdge : c.border)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: c.surface,
+        fillColor: frosted ? const Color.fromRGBO(255, 255, 255, 0.72) : c.surface,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         hintStyle: TextStyle(color: c.textMuted.withValues(alpha: 0.75), fontWeight: FontWeight.w500),
@@ -116,7 +121,7 @@ class AppTheme {
         style: IconButton.styleFrom(foregroundColor: c.text),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: c.surface,
+        backgroundColor: frosted ? Glass.cardFill : c.surface,
         selectedColor: c.primarySoft,
         side: BorderSide(color: c.border),
         labelStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
